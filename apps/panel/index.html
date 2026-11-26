@@ -71,6 +71,7 @@
           <dt>!dj pace fast</dt><dd>How often auto cuts: slow, normal, fast</dd>
           <dt>!dj zoom 1.5</dt><dd>Zoom, 0.7 to 2.4 (<code>pan</code> −13 to 13, <code>height</code> −3 to 5)</dd>
           <dt>!dj frame</dt><dd>Reset zoom and framing</dd>
+          <dt>!dj drone</dt><dd>Drone camera on or off (fly it from the light desk). "!dj drone home" flies it back to a wide view</dd>
           <dt>!dj shake</dt><dd>Camera shake</dd>
           <dt>!dj focus name</dt><dd>Close-up on a viewer's Bibo</dd>
           <dt>!dj screens heart</dt><dd>Side screens: auto, meter, stripes, checker, ripple, solid, off, heart, star, smile, note, bolt, fire, arrow, diamond</dd>
@@ -230,6 +231,19 @@
         <button data-cmd="cam" data-arg="over">Over</button>
         <button data-cmd="cam" data-arg="close">Close-up</button>
         <button data-cmd="cam" data-arg="back">Stage</button>
+      </div>
+      <div class="grid g2">
+        <button class="big toggle" data-cmd="drone" data-state="drone">🚁 Drone</button>
+        <button class="big" data-cmd="drone" data-arg="home">🏠 Return home</button>
+      </div>
+      <div id="dronePad" class="dronePad" hidden>
+        <div class="stickWrap"><div class="stick" data-stick="move" role="img" aria-label="Fly stick: forward, back, left, right"><i></i></div><small>Fly · W A S D</small></div>
+        <div class="upDown">
+          <button data-fly="1">▲ Up <small>E</small></button>
+          <button data-fly="-1">▼ Down <small>Q</small></button>
+          <small>Hold Shift with keys to go faster</small>
+        </div>
+        <div class="stickWrap"><div class="stick" data-stick="look" role="img" aria-label="Look stick: turn and tilt"><i></i></div><small>Turn and tilt · arrow keys</small></div>
       </div>
       <div class="grid g5">
         <button data-cmd="cut" class="hot">Next shot</button>

@@ -5,11 +5,12 @@
 import { S, clock, crowd, live } from './sim';
 import { params } from './params';
 import { applyCommand, joinedCount, HELP_SECONDS } from './viewers';
+import { drone } from './drone';
 
 export interface HubStatus { state: string }
 
 /** Bump when the desk needs something new from the crowd; the desk asks for a refresh of older ones. */
-export const CROWD_VERSION = 4;
+export const CROWD_VERSION = 5;
 
 export function connectHub(): HubStatus {
   const status: HubStatus = { state: 'off' };
@@ -24,7 +25,7 @@ export function connectHub(): HubStatus {
     const L = S.ld;
     ws.send(JSON.stringify({
       type: 'state', v: CROWD_VERSION, id, layout: innerHeight > innerWidth ? 'vertical' : 'wide', look: S.look, chase: S.chase, colors: L.colors, intensity: L.intensity, glow: L.glow, speed: L.speed, lasers: L.lasers, laserLook: L.laserLook,
-      strobe: L.strobe, strobeRate: L.strobeRate, blackout: L.blackout, blinder: L.blinder, lights: S.lights, bpm: clock.bpm, shot: S.shot, auto: S.auto,
+      strobe: L.strobe, strobeRate: L.strobeRate, blackout: L.blackout, blinder: L.blinder, lights: S.lights, bpm: clock.bpm, shot: S.shot, auto: S.auto, drone: drone.on,
       zoom: S.zoom, pan: S.cam.panX, height: S.cam.panY, pace: S.cam.pace, screens: S.screens.mode, helpUp: S.t - S.helpAt < HELP_SECONDS, helpEvery: S.helpEvery, screenText: S.screens.text,
       viewers: live ? joinedCount() : crowd.length, demoFill: S.demo.fill, demoChat: S.demo.chat,
     }));
@@ -43,7 +44,7 @@ export function connectHub(): HubStatus {
       if (ev.data === 'pong') return;
       try {
         const m = JSON.parse(ev.data);
-        if (m.type === 'cmd') { applyCommand(String(m.what), String(m.arg ?? ''), 0.08); report(); }
+        if (m.type === 'cmd') { applyCommand(String(m.what), String(m.arg ?? ''), 0.08); if (m.what !== 'fly') report(); } // stick moves arrive ~15 times a second: no need to answer each
       } catch { /* ignore junk */ }
     };
     sock.onclose = () => {

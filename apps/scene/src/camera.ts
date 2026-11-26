@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three';
 import { crowd, S, pick, rnd, emote, reduceMotion, type Bibo, type ShotName } from './sim';
+import { drone, droneOff, updateDrone } from './drone';
 
 type Shot = { p: number[]; l: number[]; f: number };
 const SHOTS: Record<ShotName, (t: number) => Shot> = {
@@ -28,6 +29,7 @@ function pickTarget(): Bibo | null {
 }
 
 export function cutTo(n: ShotName, target?: Bibo): void {
+  droneOff();
   S.shot = n;
   S.cutAt = S.t;
   S.mx = 0;
@@ -45,7 +47,20 @@ export function autoCut(bar: number): void {
   S.nextCut = bar + Math.max(1, Math.round((n === 'close' ? 2 : pick([2, 3, 4])) * (S.lights ? 2 : 1) * pace));
 }
 
+let lastT = 0;
 export function updateCamera(cam: THREE.PerspectiveCamera, t: number, bar: number): void {
+  const dt = Math.max(0, Math.min(0.1, t - lastT));
+  lastT = t;
+  if (drone.on) {
+    // The desk is flying: no auto cuts, just the drone and the zoom slider.
+    let half = 1 / (2.2 * 0.74 * S.zoom);
+    if (cam.aspect < 1) half = Math.min((half * (16 / 9) * 0.6) / cam.aspect, Math.tan((50 * Math.PI) / 180));
+    cam.fov = (2 * Math.atan(half) * 180) / Math.PI;
+    updateDrone(cam, dt, t);
+    cam.updateProjectionMatrix();
+    cam.updateMatrixWorld();
+    return;
+  }
   if (S.auto && bar >= S.nextCut) autoCut(bar);
   const st = reduceMotion ? 0 : t;
   const sh = SHOTS[S.shot](st);

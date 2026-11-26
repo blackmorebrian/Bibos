@@ -11,6 +11,7 @@ import {
   S, crowd, emote, jetpack, addFloat, liveChat, joins, makeBot, rnd, SEA, clock, drop, toggleLights, appendBibo, removeBibo, pyro,
   type Bibo, type ShotName, setFiller, HOLD_SECONDS } from './sim';
 import { autoCut, cutTo, SHOT_NAMES } from './camera';
+import { drone, droneOn, droneOff, droneHome, droneFly } from './drone';
 import { SCREEN_MODES } from './screens';
 import { MOTIONS, CHASES, STROBE_RATES } from './looks';
 import { LASER_LOOKS } from './lasers';
@@ -221,9 +222,16 @@ export function applyCommand(what: string, arg: string, lag = 0): void {
     case 'beat': case 'sync': clock.t0 = now - lag; break;
     case 'nudge': { const ms = parseFloat(arg); if (Math.abs(ms) <= 500) clock.nudge(ms / 1000); break; }
     case 'cam': case 'camera':
-      if (arg === 'auto') { S.auto = true; S.nextCut = Math.floor(S.beat / 4) + 1; }
+      if (arg === 'auto') { droneOff(); S.auto = true; S.nextCut = Math.floor(S.beat / 4) + 1; }
+      else if (arg === 'drone') droneOn();
       else if ((SHOT_NAMES as string[]).includes(arg)) { S.auto = false; cutTo(arg as ShotName); }
       break;
+    case 'drone': // on / off / home (on its own: switch on or off)
+      if (arg === 'home') droneHome();
+      else if (arg === 'on' || (!arg && !drone.on)) droneOn();
+      else droneOff();
+      break;
+    case 'fly': droneFly(arg.split(/[\s,]+/).map(Number)); break; // desk sticks: "fly forward right up turn tilt", each -1..1
     case 'cut': autoCut(Math.floor(S.beat / 4)); break; // next shot now (stays on auto if it was)
     case 'pace': if (['slow', 'normal', 'fast'].includes(arg)) S.cam.pace = arg as 'slow' | 'normal' | 'fast'; break;
     case 'zoom': { const v = parseFloat(arg); if (v >= 0.7 && v <= 2.4) S.zoom = v; break; }

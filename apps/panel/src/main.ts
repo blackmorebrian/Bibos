@@ -16,12 +16,12 @@ const roomIn = $<HTMLInputElement>('room'), passIn = $<HTMLInputElement>('passwo
 const loginMsg = $('loginMsg'), dot = $('dot'), statusText = $('statusText');
 
 /** The crowd version this desk expects (CROWD_VERSION in the scene's control.ts). */
-const CROWD_VERSION = 4;
+const CROWD_VERSION = 5;
 
 interface SceneState {
   v?: number; id?: string; layout?: string;
   look: string; chase?: string; colors: [string, string] | null; intensity: number; speed: number; lasers: string; laserLook?: string;
-  strobe: boolean; blackout: boolean; blinder?: boolean; lights: boolean; bpm: number; shot: string; auto: boolean; viewers: number;
+  strobe: boolean; blackout: boolean; blinder?: boolean; drone?: boolean; lights: boolean; bpm: number; shot: string; auto: boolean; viewers: number;
   helpUp?: boolean; demoFill?: number; demoChat?: number; strobeRate?: number; glow?: number; helpEvery?: number; zoom?: number; pan?: number; height?: number; pace?: string; screens?: string; screenText?: string;
 }
 let state: SceneState | null = null;
@@ -245,19 +245,20 @@ function render(): void {
   mark('chase', s.chase ?? 'auto');
   mark('lasers', s.lasers);
   mark('laserLook', s.laserLook ?? 'auto');
-  mark('shot', s.auto ? 'auto' : s.shot);
+  mark('shot', s.drone ? 'drone' : s.auto ? 'auto' : s.shot);
   mark('pace', s.pace ?? 'normal');
   mark('strobeRate', String(s.strobeRate ?? 1));
   mark('helpEvery', String(s.helpEvery ?? 10));
   $('helpShow').classList.toggle('on', !!s.helpUp);
   paintHolds();
+  paintDrone();
   mark('screens', s.screens ?? 'auto');
   mark('demoFill', String(s.demoFill ?? 0));
   mark('demoChat', `chat ${s.demoChat ?? 0}`);
   const cur = s.colors ? s.colors.join(',').toLowerCase() : 'auto';
   sw.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.classList.toggle('on', b.dataset.colors === cur));
   document.querySelectorAll<HTMLButtonElement>('button[data-state]').forEach((b) => {
-    const on = !!s[b.dataset.state as 'lights' | 'strobe' | 'blackout'];
+    const on = b.dataset.state === 'drone' ? droneActive() : !!s[b.dataset.state as 'lights' | 'strobe' | 'blackout'];
     b.setAttribute('aria-pressed', String(on));
     if (b.dataset.state === 'lights') {
       const kb = b.querySelector('kbd.key'); // keep the key badge when the label changes
@@ -350,13 +351,91 @@ document.querySelectorAll<HTMLButtonElement>('button[data-hold]').forEach((b) =>
   b.addEventListener('contextmenu', (e) => e.preventDefault()); // long-press on phones
 });
 
+/* ---------- drone camera ---------- */
+// Two sticks (and the keyboard) fly the crowd's drone camera. While anything is pushed, the desk
+// sends "fly forward right up turn tilt" about 12 times a second; the crowd lets go by itself
+// if those stop, so a dropped connection just leaves the drone hovering.
+let dronePending: { on: boolean; until: number } | null = null;
+function droneActive(): boolean {
+  if (dronePending && dronePending.until > Date.now()) return dronePending.on;
+  return !!state?.drone;
+}
+function paintDrone(): void {
+  const on = droneActive();
+  $('dronePad').hidden = !on;
+  document.querySelectorAll<HTMLButtonElement>('button[data-state="drone"]').forEach((b) => b.setAttribute('aria-pressed', String(on)));
+  if (!on) resetFly();
+}
+document.querySelectorAll<HTMLButtonElement>('button[data-cmd="drone"]').forEach((b) => b.addEventListener('click', () => {
+  dronePending = { on: b.dataset.arg === 'home' ? true : !droneActive(), until: Date.now() + 1500 };
+  paintDrone();
+}));
+// Picking any shot lands the drone.
+document.querySelectorAll<HTMLButtonElement>('button[data-cmd="cam"]').forEach((b) => b.addEventListener('click', () => {
+  dronePending = { on: false, until: Date.now() + 1500 };
+  paintDrone();
+}));
+
+const sticks: Record<string, [number, number]> = { move: [0, 0], look: [0, 0] };
+const flyKeys = new Set<string>();
+let flyFast = false, flyLift = 0;
+const FLY_CODES = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+function resetFly(): void {
+  sticks.move = [0, 0]; sticks.look = [0, 0]; flyKeys.clear(); flyLift = 0;
+  document.querySelectorAll<HTMLElement>('.stick i').forEach((k) => { k.style.transform = ''; });
+  document.querySelectorAll('.stick.active, [data-fly].held').forEach((el) => el.classList.remove('active', 'held'));
+}
+function flyVector(): string {
+  const key = (a: string, b: string) => ((flyKeys.has(a) ? 1 : 0) - (flyKeys.has(b) ? 1 : 0)) * (flyFast ? 1 : 0.6);
+  const c = (v: number) => Math.round(Math.max(-1, Math.min(1, v)) * 100) / 100;
+  return [
+    c(sticks.move[1] + key('KeyW', 'KeyS')),
+    c(sticks.move[0] + key('KeyD', 'KeyA')),
+    c(flyLift + key('KeyE', 'KeyQ')),
+    c(sticks.look[0] + key('ArrowRight', 'ArrowLeft')),
+    c(sticks.look[1] + key('ArrowUp', 'ArrowDown')),
+  ].join(' ');
+}
+const STILL = '0 0 0 0 0';
+let lastFly = STILL;
+setInterval(() => {
+  if (!droneActive()) return;
+  const v = flyVector();
+  if (v === STILL && lastFly === STILL) return; // hovering: nothing to send
+  send('fly', v);
+  lastFly = v;
+}, 80);
+
+document.querySelectorAll<HTMLElement>('.stick').forEach((el) => {
+  const which = el.dataset.stick!, knob = el.querySelector('i')!;
+  const move = (e: PointerEvent) => {
+    const r = el.getBoundingClientRect(), rad = r.width / 2 - 20;
+    let x = (e.clientX - r.left - r.width / 2) / rad, y = (e.clientY - r.top - r.height / 2) / rad;
+    const len = Math.hypot(x, y);
+    if (len > 1) { x /= len; y /= len; }
+    sticks[which] = [x, -y];
+    knob.style.transform = `translate(${x * rad}px, ${y * rad}px)`;
+  };
+  const end = () => { sticks[which] = [0, 0]; knob.style.transform = ''; el.classList.remove('active'); };
+  el.addEventListener('pointerdown', (e) => { e.preventDefault(); el.setPointerCapture(e.pointerId); el.classList.add('active'); move(e); });
+  el.addEventListener('pointermove', (e) => { if (el.hasPointerCapture(e.pointerId)) move(e); });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, end);
+});
+document.querySelectorAll<HTMLButtonElement>('[data-fly]').forEach((b) => {
+  const dir = Number(b.dataset.fly);
+  b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); flyLift = dir; b.classList.add('held'); });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, () => { if (flyLift === dir) flyLift = 0; b.classList.remove('held'); });
+  b.addEventListener('contextmenu', (e) => e.preventDefault());
+});
+addEventListener('blur', resetFly);
+
 /* ---------- keyboard shortcuts ---------- */
 // One table drives everything: the key handling, the little key badge on each
 // button, and the list in the Keys window. Live controls use plain keys and
 // Shift; set-and-forget sections (side screens, auto-show card, demo) use Alt
 // (Option on a Mac). Alt+D, Alt+E and Alt+F are left alone: Chrome uses them.
 type Mod = '' | 'shift' | 'alt';
-interface Key { code: string; mod: Mod; sel: string; what: string; hold?: string }
+interface Key { code: string; mod: Mod; sel: string; what: string; hold?: string; info?: boolean }
 const SECTIONS: [string, Key[]][] = [];
 const k = (code: string, mod: Mod, sel: string, what: string, hold?: string): Key => ({ code, mod, sel, what, hold });
 const btn = (group: string, arg: string) => `[data-group="${group}"] button[data-arg="${arg}"]`;
@@ -404,6 +483,12 @@ SECTIONS.push(['Camera', [
   ...[['auto', 'Auto'], ['wide', 'Wide'], ['sweep', 'Sweep'], ['over', 'Over'], ['close', 'Close-up'], ['back', 'Stage']].map(([a, w], i) => k(K('ASDFGH'[i]), 'shift', btn('shot', a), `Shot: ${w}`)),
   ...[['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']].map(([a, w], i) => k(K('JKL'[i]), 'shift', btn('pace', a), `Pace: ${w}`)),
   k('Semicolon', 'shift', cmd('frame'), 'Reset framing'), k('Quote', 'shift', cmd('shake'), 'Camera shake'),
+  k(K('Z'), 'shift', 'button[data-state="drone"]', 'Drone on / off'), k(K('X'), 'shift', cmd('drone', 'home'), 'Drone: return home'),
+]]);
+const info = (code: string, what: string): Key => ({ code, mod: '', sel: '', what, info: true });
+SECTIONS.push(['Drone (while flying: these keys fly instead)', [
+  info(K('W'), 'Forward (S back)'), info(K('A'), 'Left (D right)'), info(K('E'), 'Up (Q down)'),
+  info('ArrowLeft', 'Turn left / right (← →)'), info('ArrowUp', 'Tilt up / down (↑ ↓)'), info('ShiftLeft', 'Hold Shift to fly faster'),
 ]]);
 SECTIONS.push(['Tempo', [
   k(K('T'), '', '#tap', 'Tap tempo'), k(K('T'), 'shift', cmd('beat'), 'Sync on 1'),
@@ -429,7 +514,7 @@ const KEYS = SECTIONS.flatMap(([, ks]) => ks);
 
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 const KEY_NAMES: Record<string, string> = {
-  Space: 'Space', Backquote: '`', Period: '.', Slash: '/', Comma: ',', Semicolon: ';', Quote: "'", BracketLeft: '[', ArrowLeft: '←', ArrowRight: '→',
+  Space: 'Space', ArrowUp: '↑', ArrowDown: '↓', ShiftLeft: 'Shift', Backquote: '`', Period: '.', Slash: '/', Comma: ',', Semicolon: ';', Quote: "'", BracketLeft: '[', ArrowLeft: '←', ArrowRight: '→',
 };
 const keyName = (code: string) => KEY_NAMES[code] ?? code.replace(/^Key|^Digit/, '');
 const label = (x: Key) => (x.mod === 'shift' ? '⇧' : x.mod === 'alt' ? (isMac ? '⌥' : 'Alt+') : '') + keyName(x.code);
@@ -442,6 +527,7 @@ document.body.appendChild(allAuto);
 
 // Key badges on the buttons (hidden on touch screens, see panel.css).
 for (const x of KEYS) {
+  if (x.info) continue;
   document.querySelectorAll<HTMLElement>(x.sel).forEach((b) => {
     if (b.id === 'allAuto') return;
     let kb = b.querySelector('kbd.key');
@@ -478,15 +564,20 @@ const HOLD_CODES = new Map(KEYS.filter((x) => x.hold).map((x) => [x.code, x.hold
 addEventListener('keydown', (e) => {
   if (deskEl.hidden || keysDlg.open || typing(e.target) || e.metaKey || e.ctrlKey) return;
   const mod: Mod = e.altKey ? 'alt' : e.shiftKey ? 'shift' : '';
+  flyFast = e.shiftKey;
+  // While the drone is up, W A S D, Q E and the arrow keys fly it instead of their usual jobs.
+  if (!e.altKey && FLY_CODES.has(e.code) && droneActive()) { e.preventDefault(); flyKeys.add(e.code); return; }
   if (mod === '' && HOLD_CODES.has(e.code)) { e.preventDefault(); if (!e.repeat) flashDown(HOLD_CODES.get(e.code)!); return; }
   if (e.code === 'Slash' && e.shiftKey && !e.altKey) { e.preventDefault(); showKeys(); return; } // "?"
-  const x = KEYS.find((q) => q.code === e.code && q.mod === mod && !q.hold);
+  const x = KEYS.find((q) => q.code === e.code && q.mod === mod && !q.hold && !q.info);
   if (!x) return;
   if (e.code.startsWith('Arrow') && e.target instanceof HTMLInputElement) return; // arrows still fine-tune a focused slider
   e.preventDefault();
   if (!e.repeat) press(x.sel);
 });
 addEventListener('keyup', (e) => {
+  flyFast = e.shiftKey;
+  if (flyKeys.delete(e.code)) { e.preventDefault(); return; }
   const hold = HOLD_CODES.get(e.code);
   if (!hold) return;
   holdEnd(hold);

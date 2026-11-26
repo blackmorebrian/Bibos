@@ -16,6 +16,7 @@ import { Bloom } from './bloom';
 import { Overlay } from './overlay';
 import { Stats, Bench, pct } from './stats';
 import { updateCamera, cutTo, SHOT_NAMES } from './camera';
+import { drone } from './drone';
 import { SpriteBatch } from './sprites';
 import { TwitchChat, parseEmotes, parseEmoteRanges, type ChatMessage } from './twitch';
 import { handleChat, removeViewer, restoreViewers, joinedCount, handleSub, isBot } from './viewers';
@@ -133,6 +134,7 @@ addEventListener('pointerdown', (e) => { drag = [e.clientX, e.clientY]; });
 addEventListener('pointerup', () => { drag = null; });
 addEventListener('pointermove', (e) => {
   if (!drag) return;
+  if (drone.on) return;
   S.mx = Math.max(-13, Math.min(13, S.mx + (e.clientX - drag[0]) * 0.025));
   S.my = Math.max(-3, Math.min(5, S.my + (e.clientY - drag[1]) * 0.012));
   drag = [e.clientX, e.clientY];
@@ -146,6 +148,7 @@ let last = performance.now();
 let seenVersion = -1; // force a rebuild on the first frame (viewers may have been restored after the renderer was made)
 let hudAt = 0, uploadsAt = 0, uploadsRate = 0;
 const right = new THREE.Vector3(), up = new THREE.Vector3(), fwd = new THREE.Vector3();
+let back = false;
 
 function frame(): void {
   requestAnimationFrame(frame);
@@ -164,7 +167,9 @@ function frame(): void {
   camera.matrixWorld.extractBasis(right, up, fwd);
   SpriteBatch.camRight.copy(right);
   SpriteBatch.camUp.copy(up);
-  const back = fwd.z > 0; // camera looks down -fwd, so back view = looking toward -z
+  // Camera looks down -fwd, so back view = looking toward -z. A little hysteresis so a drone
+  // flying side-on doesn't flicker between the stage rig and the front-of-house rig.
+  if (fwd.z > 0.15) back = true; else if (fwd.z < -0.15) back = false;
   crowdR.update(camera, t, beat);
   const W = renderer.domElement.width, H = renderer.domElement.height;
   if (S.screens.mode === 'chat') chatWall.update();

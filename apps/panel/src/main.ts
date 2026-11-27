@@ -16,7 +16,7 @@ const roomIn = $<HTMLInputElement>('room'), passIn = $<HTMLInputElement>('passwo
 const loginMsg = $('loginMsg'), dot = $('dot'), statusText = $('statusText');
 
 /** The crowd version this desk expects (CROWD_VERSION in the scene's control.ts). */
-const CROWD_VERSION = 6;
+const CROWD_VERSION = 7;
 
 interface SceneState {
   v?: number; id?: string; layout?: string;
@@ -104,6 +104,8 @@ function connect(): void {
     } else if (msg.type === 'presence') {
       scenes = msg.scenes;
       refreshStatus();
+    } else if (msg.type === 'rtc') {
+      if (msg.to === PANEL_ID && pc && msg.from === pcScene && msg.sdp) pc.setRemoteDescription(msg.sdp).catch(() => stopVideo());
     } else if (msg.type === 'frame') {
       if (msg.id === primary()) showFrame(msg.data);
     } else if (msg.type === 'state') {
@@ -140,27 +142,75 @@ function send(what: string, arg = ''): void {
 }
 
 /* ---------- camera monitor ---------- */
-// A small live picture of what the crowd camera shows. The desk asks for it every 2 seconds
-// while the monitor is on screen (or the drone is up); the crowd stops sending when asked no more.
-const monEl = $('monitor'), monImg = $<HTMLImageElement>('monitorImg'), monNote = $('monitorNote');
-let monVisible = false, monAt = 0;
-new IntersectionObserver((e) => { monVisible = e[0].isIntersecting; if (monVisible) askMonitor(); }).observe(monEl);
-function askMonitor(): void {
-  if (deskEl.hidden || document.hidden || !(monVisible || droneActive())) return;
+// Live video of what the crowd camera shows, sent straight from the crowd in OBS over WebRTC
+// (the hub only passes the setup along). It runs while the monitor is on screen or the drone
+// is up. If the video can't get through (some networks block it), the desk falls back to
+// small snapshots a few times a second.
+const monEl = $('monitor'), monImg = $<HTMLImageElement>('monitorImg'), monVideo = $<HTMLVideoElement>('monitorVideo'), monNote = $('monitorNote');
+const PANEL_ID = Math.random().toString(36).slice(2, 10);
+const ICE: RTCIceServer[] = [{ urls: 'stun:stun.cloudflare.com:3478' }, { urls: 'stun:stun.l.google.com:19302' }];
+let monVisible = false, monAt = 0, wantedAt = 0;
+let pc: RTCPeerConnection | null = null, pcScene = '', pcStart = 0, videoOk = false, videoBlockedUntil = 0;
+new IntersectionObserver((e) => { monVisible = e[0].isIntersecting; monitorTick(); }).observe(monEl);
+
+function sendRaw(m: object): void { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); }
+function gathered(p: RTCPeerConnection): Promise<void> {
+  return new Promise((res) => {
+    if (p.iceGatheringState === 'complete') return res();
+    const t = setTimeout(res, 2500);
+    p.addEventListener('icegatheringstatechange', () => { if (p.iceGatheringState === 'complete') { clearTimeout(t); res(); } });
+  });
+}
+function stopVideo(): void {
+  if (!pc) return;
+  pc.close();
+  sendRaw({ type: 'rtc', to: pcScene, from: PANEL_ID, bye: true });
+  pc = null; videoOk = false;
+  monVideo.srcObject = null;
+  monEl.classList.remove('video');
+}
+async function startVideo(sceneId: string): Promise<void> {
+  stopVideo();
+  const p = new RTCPeerConnection({ iceServers: ICE });
+  pc = p; pcScene = sceneId; pcStart = Date.now();
+  p.addTransceiver('video', { direction: 'recvonly' });
+  p.ontrack = (e) => { monVideo.srcObject = e.streams[0] ?? new MediaStream([e.track]); monVideo.play().catch(() => {}); };
+  p.onconnectionstatechange = () => {
+    if (p !== pc) return;
+    if (p.connectionState === 'failed') { stopVideo(); videoBlockedUntil = Date.now() + 30000; } // try again in a bit, snapshots meanwhile
+  };
+  try {
+    await p.setLocalDescription(await p.createOffer());
+    await gathered(p);
+    if (p === pc) sendRaw({ type: 'rtc', to: sceneId, from: PANEL_ID, sdp: p.localDescription });
+  } catch { if (p === pc) stopVideo(); }
+}
+monVideo.addEventListener('playing', () => { videoOk = true; monEl.classList.add('video'); monEl.classList.remove('waiting'); });
+
+function monitorTick(): void {
+  const want = !deskEl.hidden && !document.hidden && (monVisible || droneActive());
+  const now = Date.now();
+  if (want) wantedAt = now;
   const id = primary();
-  send('monitor', id === 'one' ? '' : id);
+  const crowd = id ? crowds.get(id) : undefined;
+  const canVideo = !!crowd && (crowd.state.v ?? 0) >= 7 && 'RTCPeerConnection' in window;
+  if (want && canVideo && now > videoBlockedUntil) {
+    if (!pc || pcScene !== id) void startVideo(id!);
+    else if (!videoOk && now - pcStart > 12000) { stopVideo(); videoBlockedUntil = now + 30000; } // never got through
+  }
+  if (pc && now - wantedAt > 20000) stopVideo(); // nobody's looking: hang up
+  // Snapshots while there's no video.
+  if (want && !videoOk) send('monitor', id === 'one' ? '' : id);
+  if (!videoOk && monAt && now - monAt > 4000 && monVisible) { monEl.classList.add('waiting'); monNote.textContent = 'No picture: is the crowd open in OBS?'; }
 }
 function showFrame(data: unknown): void {
-  if (typeof data !== 'string' || !data.startsWith('data:image/jpeg')) return;
+  if (videoOk || typeof data !== 'string' || !data.startsWith('data:image/jpeg')) return;
   monImg.src = data;
   monAt = Date.now();
   monEl.classList.remove('waiting');
 }
-setInterval(() => {
-  askMonitor();
-  if (monAt && Date.now() - monAt > 4000 && monVisible) { monEl.classList.add('waiting'); monNote.textContent = 'No picture: is the crowd open in OBS?'; }
-}, 2000);
-document.addEventListener('visibilitychange', askMonitor);
+setInterval(monitorTick, 2000);
+document.addEventListener('visibilitychange', monitorTick);
 
 /* ---------- buttons ---------- */
 document.querySelectorAll<HTMLButtonElement>('button[data-cmd]').forEach((b) => {

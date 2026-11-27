@@ -9,6 +9,7 @@
  *   wss://<hub>/ws?room=<channel>&role=scene|panel
  *   panel -> {type:'auth', password} then {type:'cmd', what, arg}
  *   scene -> {type:'state', ...}  (forwarded to signed-in panels)
+ *   scene <-> panel {type:'rtc', to, from, sdp|bye}  (setting up the monitor's direct video link)
  *   scene -> {type:'frame', id, data}  (small JPEG snapshot for the desk's monitor, forwarded to signed-in panels)
  *   hub   -> {type:'auth', ok} | {type:'presence', scenes} | {type:'cmd', what, arg}
  */
@@ -61,6 +62,7 @@ export class Room extends DurableObject<Env> {
     try { msg = JSON.parse(typeof raw === 'string' ? raw : new TextDecoder().decode(raw)); } catch { return; }
 
     if (att.role === 'scene') {
+      if (msg.type === 'rtc' && typeof raw === 'string' && raw.length < 40000) { for (const p of this.panels()) p.send(raw); return; }
       if (msg.type === 'state') {
         const out = JSON.stringify(msg).slice(0, 4000);
         for (const p of this.panels()) p.send(out);
@@ -82,6 +84,10 @@ export class Room extends DurableObject<Env> {
       return;
     }
 
+    if (msg.type === 'rtc' && typeof raw === 'string' && raw.length < 40000) {
+      for (const s of this.ctx.getWebSockets('scene')) s.send(raw);
+      return;
+    }
     if (msg.type === 'cmd' && typeof msg.what === 'string') {
       const out = JSON.stringify({ type: 'cmd', what: msg.what.slice(0, 24), arg: String(msg.arg ?? '').slice(0, 64) });
       for (const s of this.ctx.getWebSockets('scene')) s.send(out);

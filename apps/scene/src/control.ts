@@ -10,7 +10,7 @@ import { drone } from './drone';
 export interface HubStatus { state: string }
 
 /** Bump when the desk needs something new from the crowd; the desk asks for a refresh of older ones. */
-export const CROWD_VERSION = 6;
+export const CROWD_VERSION = 7;
 
 /** The desk's camera monitor: while a desk is watching this crowd, send it small snapshots of the live picture. */
 const monitor = { until: 0, last: 0, busy: false, send: null as null | ((data: string) => void) };
@@ -34,6 +34,48 @@ export function monitorFrame(canvas: HTMLCanvasElement): void {
     r.onerror = () => { monitor.busy = false; };
     r.readAsDataURL(b);
   }, 'image/jpeg', 0.6);
+}
+
+/**
+ * Live video for the desk's monitor: a direct WebRTC link from this crowd to each watching desk,
+ * carrying the canvas as smooth video. The hub only passes the one-off setup messages along.
+ */
+export const ICE: RTCIceServer[] = [{ urls: 'stun:stun.cloudflare.com:3478' }, { urls: 'stun:stun.l.google.com:19302' }];
+/** Wait (briefly) until the connection knows its network addresses, so one message carries everything. */
+export function gathered(pc: RTCPeerConnection): Promise<void> {
+  return new Promise((res) => {
+    if (pc.iceGatheringState === 'complete') return res();
+    const t = setTimeout(res, 2500);
+    pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); res(); } });
+  });
+}
+const peers = new Map<string, RTCPeerConnection>();
+let canvasStream: MediaStream | null = null;
+async function answerDesk(from: string, sdp: RTCSessionDescriptionInit, reply: (m: object) => void): Promise<void> {
+  peers.get(from)?.close();
+  if (peers.size >= 3) { const [k, old] = peers.entries().next().value!; old.close(); peers.delete(k); } // at most 3 desks at once
+  const canvas = document.getElementById('scene') as HTMLCanvasElement | null;
+  if (!canvas || !('captureStream' in canvas)) return;
+  canvasStream ??= canvas.captureStream(30);
+  const track = canvasStream.getVideoTracks()[0];
+  try { track.contentHint = 'motion'; } catch { /* ignore */ }
+  const pc = new RTCPeerConnection({ iceServers: ICE });
+  peers.set(from, pc);
+  const drop = () => { pc.close(); if (peers.get(from) === pc) peers.delete(from); };
+  pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed' || pc.connectionState === 'closed') drop(); };
+  try {
+    await pc.setRemoteDescription(sdp);
+    const sender = pc.addTrack(track, canvasStream);
+    await pc.setLocalDescription(await pc.createAnswer());
+    // Keep it light for the streaming PC: about 960 wide, 30 a second.
+    const prm = sender.getParameters();
+    if (prm.encodings?.[0]) {
+      Object.assign(prm.encodings[0], { maxBitrate: 2_500_000, maxFramerate: 30, scaleResolutionDownBy: Math.max(1, Math.max(canvas.width, canvas.height) / 960) });
+      await sender.setParameters(prm).catch(() => {});
+    }
+    await gathered(pc);
+    if (peers.get(from) === pc) reply({ sdp: pc.localDescription });
+  } catch { drop(); }
 }
 
 export function connectHub(): HubStatus {
@@ -72,6 +114,11 @@ export function connectHub(): HubStatus {
       if (ev.data === 'pong') return;
       try {
         const m = JSON.parse(ev.data);
+        if (m.type === 'rtc' && m.to === id && typeof m.from === 'string') {
+          const reply = (r: object) => ws?.readyState === 1 && ws.send(JSON.stringify({ type: 'rtc', to: m.from, from: id, ...r }));
+          if (m.bye) { peers.get(m.from)?.close(); peers.delete(m.from); } else if (m.sdp) void answerDesk(m.from, m.sdp, reply);
+          return;
+        }
         if (m.type === 'cmd' && m.what === 'monitor') { if (!m.arg || m.arg === id) monitor.until = performance.now() + 5000; return; } // desk is watching (re-sent every 2s)
         if (m.type === 'cmd') { applyCommand(String(m.what), String(m.arg ?? ''), 0.08); if (m.what !== 'fly') report(); } // stick moves arrive ~15 times a second: no need to answer each
       } catch { /* ignore junk */ }

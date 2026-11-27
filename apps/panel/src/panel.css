@@ -177,3 +177,6 @@ button.on kbd.key, .hold.held kbd.key { color: inherit; }
 .monitor.waiting .monTag { background: rgba(255, 255, 255, 0.2); }
 .monNote { position: absolute; inset: auto 0 12px; text-align: center; font-weight: 700; color: rgba(255, 255, 255, 0.8); display: none; }
 .monitor.waiting .monNote { display: block; }
+
+.padNote { margin: 0; font-size: 13px; color: var(--muted, rgba(255, 253, 246, 0.7)); }
+.padNote b { color: var(--ink); }

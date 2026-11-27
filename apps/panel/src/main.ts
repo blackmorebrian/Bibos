@@ -464,13 +464,44 @@ function flyVector(): string {
   const key = (a: string, b: string) => ((flyKeys.has(a) ? 1 : 0) - (flyKeys.has(b) ? 1 : 0)) * (flyFast ? 1 : 0.6);
   const c = (v: number) => Math.round(Math.max(-1, Math.min(1, v)) * 100) / 100;
   return [
-    c(sticks.move[1] + key('KeyW', 'KeyS')),
-    c(sticks.move[0] + key('KeyD', 'KeyA')),
-    c(flyLift + key('KeyE', 'KeyQ')),
-    c(sticks.look[0] + key('ArrowRight', 'ArrowLeft')),
-    c(sticks.look[1] + key('ArrowUp', 'ArrowDown')),
+    c(sticks.move[1] + key('KeyW', 'KeyS') + pad.f),
+    c(sticks.move[0] + key('KeyD', 'KeyA') + pad.r),
+    c(flyLift + key('KeyE', 'KeyQ') + pad.u),
+    c(sticks.look[0] + key('ArrowRight', 'ArrowLeft') + pad.yaw),
+    c(sticks.look[1] + key('ArrowUp', 'ArrowDown') + pad.pitch),
   ].join(' ');
 }
+
+// Game controller (Xbox, PlayStation, most USB/Bluetooth pads): left stick flies, right stick
+// turns and tilts, the triggers go up and down, Y / triangle returns home and the Menu / Options
+// button switches the drone on and off. Browsers only reveal a controller once a button is pressed.
+const pad = { f: 0, r: 0, u: 0, yaw: 0, pitch: 0 };
+const padWas: boolean[] = [];
+/** Ignore the small wobble of a stick at rest, then use the full range beyond it. */
+function deadzone(x: number, y: number): [number, number] {
+  const len = Math.hypot(x, y), dz = 0.15;
+  if (len < dz) return [0, 0];
+  const k = Math.min(1, (len - dz) / (1 - dz)) / len;
+  return [x * k, y * k];
+}
+function readPad(): void {
+  const gp = [...(navigator.getGamepads?.() ?? [])].find((g) => g && g.connected && g.axes.length >= 4);
+  $('padNote').hidden = !gp;
+  if (!gp) { Object.assign(pad, { f: 0, r: 0, u: 0, yaw: 0, pitch: 0 }); return; }
+  const [lx, ly] = deadzone(gp.axes[0], gp.axes[1]), [rx, ry] = deadzone(gp.axes[2], gp.axes[3]);
+  const val = (i: number) => { const b = gp.buttons[i]; return b ? (b.value || (b.pressed ? 1 : 0)) : 0; };
+  const trig = (i: number) => { const v = val(i); return v < 0.08 ? 0 : v; };
+  Object.assign(pad, { f: -ly, r: lx, u: trig(7) - trig(6), yaw: rx, pitch: -ry });
+  // Buttons: act once per press.
+  const press = (i: number, sel: string) => {
+    const down = !!gp.buttons[i]?.pressed;
+    if (down && !padWas[i]) document.querySelector<HTMLButtonElement>(sel)?.click();
+    padWas[i] = down;
+  };
+  press(9, 'button[data-state="drone"]');
+  press(3, 'button[data-cmd="drone"][data-arg="home"]');
+}
+setInterval(readPad, 40);
 const STILL = '0 0 0 0 0';
 let lastFly = STILL;
 setInterval(() => {
@@ -564,6 +595,7 @@ const info = (code: string, what: string): Key => ({ code, mod: '', sel: '', wha
 SECTIONS.push(['Drone (while flying: these keys fly instead)', [
   info(K('W'), 'Forward (S back)'), info(K('A'), 'Left (D right)'), info(K('E'), 'Up (Q down)'),
   info('ArrowLeft', 'Turn left / right (← →)'), info('ArrowUp', 'Tilt up / down (↑ ↓)'), info('ShiftLeft', 'Hold Shift to fly faster'),
+  info('Gamepad', 'Controller: left stick fly, right stick look, triggers up/down, Y home, Menu on/off'),
 ]]);
 SECTIONS.push(['Tempo', [
   k(K('T'), '', '#tap', 'Tap tempo'), k(K('T'), 'shift', cmd('beat'), 'Sync on 1'),
@@ -589,7 +621,7 @@ const KEYS = SECTIONS.flatMap(([, ks]) => ks);
 
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 const KEY_NAMES: Record<string, string> = {
-  Space: 'Space', ArrowUp: '↑', ArrowDown: '↓', ShiftLeft: 'Shift', Backquote: '`', Period: '.', Slash: '/', Comma: ',', Semicolon: ';', Quote: "'", BracketLeft: '[', ArrowLeft: '←', ArrowRight: '→',
+  Space: 'Space', Gamepad: '🎮', ArrowUp: '↑', ArrowDown: '↓', ShiftLeft: 'Shift', Backquote: '`', Period: '.', Slash: '/', Comma: ',', Semicolon: ';', Quote: "'", BracketLeft: '[', ArrowLeft: '←', ArrowRight: '→',
 };
 const keyName = (code: string) => KEY_NAMES[code] ?? code.replace(/^Key|^Digit/, '');
 const label = (x: Key) => (x.mod === 'shift' ? '⇧' : x.mod === 'alt' ? (isMac ? '⌥' : 'Alt+') : '') + keyName(x.code);

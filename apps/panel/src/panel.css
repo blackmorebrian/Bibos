@@ -166,3 +166,12 @@ button { position: relative; }
 kbd.key { position: absolute; top: 3px; right: 5px; font: 700 10px ui-monospace, Menlo, Consolas, monospace; color: var(--dim); opacity: 0.8; pointer-events: none; }
 button.on kbd.key, .hold.held kbd.key { color: inherit; }
 @media (hover: none), (pointer: coarse) { kbd.key { display: none; } }
+
+/* Camera monitor */
+.monitor { justify-self: center; position: relative; display: grid; place-items: center; background: #000; border-radius: 12px; overflow: hidden; aspect-ratio: 16 / 9; max-height: 46vh; border: 2px solid var(--line); }
+.monitor img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.monitor.waiting img { opacity: 0.35; }
+.monTag { position: absolute; top: 8px; left: 10px; font: 800 11px Figtree, system-ui, sans-serif; letter-spacing: 0.08em; color: #fff; background: #e0243a; border-radius: 6px; padding: 3px 7px; }
+.monitor.waiting .monTag { background: rgba(255, 255, 255, 0.2); }
+.monNote { position: absolute; inset: auto 0 12px; text-align: center; font-weight: 700; color: rgba(255, 255, 255, 0.8); display: none; }
+.monitor.waiting .monNote { display: block; }

@@ -16,7 +16,7 @@ const roomIn = $<HTMLInputElement>('room'), passIn = $<HTMLInputElement>('passwo
 const loginMsg = $('loginMsg'), dot = $('dot'), statusText = $('statusText');
 
 /** The crowd version this desk expects (CROWD_VERSION in the scene's control.ts). */
-const CROWD_VERSION = 5;
+const CROWD_VERSION = 6;
 
 interface SceneState {
   v?: number; id?: string; layout?: string;
@@ -104,6 +104,8 @@ function connect(): void {
     } else if (msg.type === 'presence') {
       scenes = msg.scenes;
       refreshStatus();
+    } else if (msg.type === 'frame') {
+      if (msg.id === primary()) showFrame(msg.data);
     } else if (msg.type === 'state') {
       const st = msg as SceneState;
       crowds.set(st.id ?? 'one', { state: st, at: Date.now() });
@@ -136,6 +138,29 @@ function refreshStatus(): void {
 function send(what: string, arg = ''): void {
   if (ws?.readyState === 1) ws.send(JSON.stringify({ type: 'cmd', what, arg }));
 }
+
+/* ---------- camera monitor ---------- */
+// A small live picture of what the crowd camera shows. The desk asks for it every 2 seconds
+// while the monitor is on screen (or the drone is up); the crowd stops sending when asked no more.
+const monEl = $('monitor'), monImg = $<HTMLImageElement>('monitorImg'), monNote = $('monitorNote');
+let monVisible = false, monAt = 0;
+new IntersectionObserver((e) => { monVisible = e[0].isIntersecting; if (monVisible) askMonitor(); }).observe(monEl);
+function askMonitor(): void {
+  if (deskEl.hidden || document.hidden || !(monVisible || droneActive())) return;
+  const id = primary();
+  send('monitor', id === 'one' ? '' : id);
+}
+function showFrame(data: unknown): void {
+  if (typeof data !== 'string' || !data.startsWith('data:image/jpeg')) return;
+  monImg.src = data;
+  monAt = Date.now();
+  monEl.classList.remove('waiting');
+}
+setInterval(() => {
+  askMonitor();
+  if (monAt && Date.now() - monAt > 4000 && monVisible) { monEl.classList.add('waiting'); monNote.textContent = 'No picture: is the crowd open in OBS?'; }
+}, 2000);
+document.addEventListener('visibilitychange', askMonitor);
 
 /* ---------- buttons ---------- */
 document.querySelectorAll<HTMLButtonElement>('button[data-cmd]').forEach((b) => {

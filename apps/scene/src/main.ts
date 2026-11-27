@@ -21,7 +21,7 @@ import { SpriteBatch } from './sprites';
 import { TwitchChat, parseEmotes, parseEmoteRanges, type ChatMessage } from './twitch';
 import { handleChat, removeViewer, restoreViewers, joinedCount, handleSub, isBot } from './viewers';
 import { ChatWall } from './chatwall';
-import { connectHub } from './control';
+import { connectHub, monitorFrame } from './control';
 
 // Flat paper colors: treat every color value as final sRGB, like Canvas 2D.
 THREE.ColorManagement.enabled = false;
@@ -183,6 +183,7 @@ function frame(): void {
   bloom.strength = params.bloom * S.ld.glow * (isBlackout() && S.blind < 0.05 && S.ld.lasers !== 'on' && S.hold.lasers < performance.now() / 1000 ? 0.3 : 1);
   bloom.render(scene, camera);
   stats.gpuEnd();
+  monitorFrame(renderer.domElement);
 
   const cpu = performance.now() - now;
   stats.frame(interval, cpu);

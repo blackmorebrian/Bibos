@@ -9,6 +9,7 @@
  *   wss://<hub>/ws?room=<channel>&role=scene|panel
  *   panel -> {type:'auth', password} then {type:'cmd', what, arg}
  *   scene -> {type:'state', ...}  (forwarded to signed-in panels)
+ *   scene -> {type:'frame', id, data}  (small JPEG snapshot for the desk's monitor, forwarded to signed-in panels)
  *   hub   -> {type:'auth', ok} | {type:'presence', scenes} | {type:'cmd', what, arg}
  */
 import { DurableObject } from 'cloudflare:workers';
@@ -51,6 +52,11 @@ export class Room extends DurableObject<Env> {
 
   async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer): Promise<void> {
     const att = ws.deserializeAttachment() as Att;
+    // Monitor snapshots: pass straight through without unpacking them.
+    if (att.role === 'scene' && typeof raw === 'string' && raw.startsWith('{"type":"frame"')) {
+      if (raw.length < 400000) for (const p of this.panels()) p.send(raw);
+      return;
+    }
     let msg: { type?: string; password?: unknown; what?: unknown; arg?: unknown };
     try { msg = JSON.parse(typeof raw === 'string' ? raw : new TextDecoder().decode(raw)); } catch { return; }
 

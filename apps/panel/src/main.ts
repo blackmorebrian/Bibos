@@ -16,12 +16,12 @@ const roomIn = $<HTMLInputElement>('room'), passIn = $<HTMLInputElement>('passwo
 const loginMsg = $('loginMsg'), dot = $('dot'), statusText = $('statusText');
 
 /** The crowd version this desk expects (CROWD_VERSION in the scene's control.ts). */
-const CROWD_VERSION = 8;
+const CROWD_VERSION = 9;
 
 interface SceneState {
   v?: number; id?: string; layout?: string;
   look: string; chase?: string; colors: [string, string] | null; intensity: number; speed: number; lasers: string; laserLook?: string;
-  strobe: boolean; blackout: boolean; blinder?: boolean; drone?: boolean; world?: string; lights: boolean; bpm: number; shot: string; auto: boolean; viewers: number;
+  strobe: boolean; blackout: boolean; blinder?: boolean; drone?: boolean; drawing?: boolean; world?: string; lights: boolean; bpm: number; shot: string; auto: boolean; viewers: number;
   helpUp?: boolean; demoFill?: number; demoChat?: number; strobeRate?: number; glow?: number; helpEvery?: number; zoom?: number; pan?: number; height?: number; pace?: string; screens?: string; screenText?: string;
 }
 let state: SceneState | null = null;
@@ -149,7 +149,7 @@ function send(what: string, arg = ''): void {
 const monEl = $('monitor'), monImg = $<HTMLImageElement>('monitorImg'), monVideo = $<HTMLVideoElement>('monitorVideo'), monNote = $('monitorNote');
 const PANEL_ID = Math.random().toString(36).slice(2, 10);
 const ICE: RTCIceServer[] = [{ urls: 'stun:stun.cloudflare.com:3478' }, { urls: 'stun:stun.l.google.com:19302' }];
-let monVisible = false, monAt = 0, wantedAt = 0;
+let monVisible = false, monAt = 0, wantedAt = 0, wantSince = 0;
 let pc: RTCPeerConnection | null = null, pcScene = '', pcStart = 0, videoOk = false, videoBlockedUntil = 0;
 new IntersectionObserver((e) => { monVisible = e[0].isIntersecting; monitorTick(); }).observe(monEl);
 
@@ -190,7 +190,7 @@ monVideo.addEventListener('playing', () => { videoOk = true; monEl.classList.add
 function monitorTick(): void {
   const want = !deskEl.hidden && !document.hidden && (monVisible || droneActive());
   const now = Date.now();
-  if (want) wantedAt = now;
+  if (want) { if (!wantSince) wantSince = now; wantedAt = now; } else wantSince = 0;
   const id = primary();
   const crowd = id ? crowds.get(id) : undefined;
   const canVideo = !!crowd && (crowd.state.v ?? 0) >= 7 && 'RTCPeerConnection' in window;
@@ -201,7 +201,16 @@ function monitorTick(): void {
   if (pc && now - wantedAt > 20000) stopVideo(); // nobody's looking: hang up
   // Snapshots while there's no video.
   if (want && !videoOk) send('monitor', id === 'one' ? '' : id);
-  if (!videoOk && monAt && now - monAt > 4000 && monVisible) { monEl.classList.add('waiting'); monNote.textContent = 'No picture: is the crowd open in OBS?'; }
+  // No picture: say why, as plainly as we can.
+  if (!videoOk && (!monAt || now - monAt > 4000)) {
+    monEl.classList.add('waiting');
+    const v = crowd?.state.v ?? 0;
+    monNote.textContent = !crowd || scenes === 0 ? 'The crowd isn’t open in OBS'
+      : v < 6 ? 'The crowd in OBS is out of date: in OBS, click the Bibos source and press Refresh'
+      : crowd.state.drawing === false ? 'OBS isn’t drawing the crowd right now: make sure the Bibos source is showing in your live scene'
+      : !monAt && now - wantSince < 8000 ? 'Waiting for the picture…'
+      : 'No picture is arriving from OBS. Try Refresh on the Bibos source in OBS';
+  }
 }
 function showFrame(data: unknown): void {
   if (videoOk || typeof data !== 'string' || !data.startsWith('data:image/jpeg')) return;

@@ -170,7 +170,7 @@ button.on kbd.key, .hold.held kbd.key { color: inherit; }
 /* Camera monitor */
 .monitor { justify-self: center; position: relative; display: grid; place-items: center; background: #000; border-radius: 12px; overflow: hidden; aspect-ratio: 16 / 9; max-height: 46vh; border: 2px solid var(--line); }
 .monitor img, .monitor video { width: 100%; height: 100%; object-fit: contain; display: block; grid-area: 1 / 1; }
-.monitor video, .monitor.video img { display: none; }
+.monitor video, .monitor.video img, .monitor img:not([src]) { display: none; }
 .monitor.video video { display: block; }
 .monitor.waiting img { opacity: 0.35; }
 .monTag { position: absolute; top: 8px; left: 10px; font: 800 11px Figtree, system-ui, sans-serif; letter-spacing: 0.08em; color: #fff; background: #e0243a; border-radius: 6px; padding: 3px 7px; }

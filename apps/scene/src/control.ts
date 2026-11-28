@@ -11,15 +11,17 @@ import { worldState } from './worlds';
 export interface HubStatus { state: string }
 
 /** Bump when the desk needs something new from the crowd; the desk asks for a refresh of older ones. */
-export const CROWD_VERSION = 8;
+export const CROWD_VERSION = 9;
 
 /** The desk's camera monitor: while a desk is watching this crowd, send it small snapshots of the live picture. */
 const monitor = { until: 0, last: 0, busy: false, send: null as null | ((data: string) => void) };
 let shot: HTMLCanvasElement | null = null;
 
 /** Call right after the frame is drawn: copies the picture while it's still on the canvas. */
+let drawnAt = 0;
 export function monitorFrame(canvas: HTMLCanvasElement): void {
   const now = performance.now();
+  drawnAt = now; // called every frame: tells the desk whether OBS is actually drawing us
   if (now > monitor.until || monitor.busy || !monitor.send) return;
   if (now - monitor.last < (drone.on ? 100 : 180)) return; // ~10 a second while flying, ~5 otherwise
   monitor.last = now;
@@ -92,7 +94,7 @@ export function connectHub(): HubStatus {
     const L = S.ld;
     ws.send(JSON.stringify({
       type: 'state', v: CROWD_VERSION, id, layout: innerHeight > innerWidth ? 'vertical' : 'wide', look: S.look, chase: S.chase, colors: L.colors, intensity: L.intensity, glow: L.glow, speed: L.speed, lasers: L.lasers, laserLook: L.laserLook,
-      strobe: L.strobe, strobeRate: L.strobeRate, blackout: L.blackout, blinder: L.blinder, lights: S.lights, bpm: clock.bpm, shot: S.shot, auto: S.auto, drone: drone.on, world: worldState.target,
+      strobe: L.strobe, strobeRate: L.strobeRate, blackout: L.blackout, blinder: L.blinder, lights: S.lights, bpm: clock.bpm, shot: S.shot, auto: S.auto, drawing: performance.now() - drawnAt < 2000, drone: drone.on, world: worldState.target,
       zoom: S.zoom, pan: S.cam.panX, height: S.cam.panY, pace: S.cam.pace, screens: S.screens.mode, helpUp: S.t - S.helpAt < HELP_SECONDS, helpEvery: S.helpEvery, screenText: S.screens.text,
       viewers: live ? joinedCount() : crowd.length, demoFill: S.demo.fill, demoChat: S.demo.chat,
     }));

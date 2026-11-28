@@ -207,9 +207,28 @@ function showFrame(data: unknown): void {
   if (videoOk || typeof data !== 'string' || !data.startsWith('data:image/jpeg')) return;
   monImg.src = data;
   monAt = Date.now();
+  snapCount++;
   monEl.classList.remove('waiting');
 }
 setInterval(monitorTick, 2000);
+
+// A small readout in the monitor's corner: live video or snapshots, and how many pictures a second
+// are actually arriving. Tells us whether a choppy picture is the network or the streaming PC.
+let snapCount = 0, lastVideoFrames = 0, lastInfoAt = Date.now();
+const monInfo = $('monInfo');
+setInterval(() => {
+  const now = Date.now(), secs = (now - lastInfoAt) / 1000;
+  lastInfoAt = now;
+  if (videoOk) {
+    const total = monVideo.getVideoPlaybackQuality?.().totalVideoFrames ?? 0;
+    const fps = Math.max(0, Math.round((total - lastVideoFrames) / secs));
+    lastVideoFrames = total;
+    monInfo.textContent = `VIDEO · ${fps} fps`;
+  } else if (monAt && now - monAt < 4000) {
+    monInfo.textContent = `SNAPSHOTS · ${Math.round(snapCount / secs)} fps (video link blocked)`;
+  } else monInfo.textContent = pc ? 'CONNECTING VIDEO…' : '';
+  snapCount = 0;
+}, 1000);
 document.addEventListener('visibilitychange', monitorTick);
 
 /* ---------- buttons ---------- */

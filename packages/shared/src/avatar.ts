@@ -36,12 +36,12 @@ export interface BiboLook {
   pattern: number; // index into PATTERNS
 }
 
-/** Viewer actions. Index + 1 is the action id used on the wire and in shaders (0 = none). */
-export const ACTIONS = ['clap', 'phone', 'lighter', 'jump', 'dance', 'flag'] as const;
+/** Viewer actions. The crowd shader knows each by its EM code below (0 = none). */
+export const ACTIONS = ['clap', 'phone', 'lighter', 'jump', 'dance', 'flag', 'hands'] as const;
 export type ActionId = (typeof ACTIONS)[number];
-export const ACTION_DURATION: Record<ActionId, number> = { clap: 4.5, phone: 8, lighter: 8, jump: 2.6, dance: 7, flag: 9 };
+export const ACTION_DURATION: Record<ActionId, number> = { clap: 4.5, phone: 8, lighter: 8, jump: 2.6, dance: 7, flag: 9, hands: 8 };
 /** Numeric codes shared with the crowd shader. */
-export const EM = { none: 0, clap: 1, phone: 2, lighter: 3, jump: 4, dance: 5, flag: 6, pump: 7, jet: 8 } as const;
+export const EM = { none: 0, clap: 1, phone: 2, lighter: 3, jump: 4, dance: 5, flag: 6, pump: 7, jet: 8, hands: 9 } as const;
 /** Subscriber jetpack: lift off, hover over the crowd, land. */
 export const JET_SECONDS = 2.1;
 

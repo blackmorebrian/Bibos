@@ -146,7 +146,7 @@ export class Overlay {
       ['!shirt', opts(SHIRT_COLOR_NAMES, SHIRT_COLORS)],
       ['!extra', opts(EXTRAS)],
       ['!pattern', opts(PATTERNS)],
-      ['moves', ['!clap', '!dance', '!jump', '!lighter', '!phone', '!flag'].map((x) => ({ x }))],
+      ['moves', ['!hands', '!clap', '!dance', '!jump', '!lighter', '!phone', '!flag'].map((x) => ({ x }))],
       ['subs', [{ x: '!jetpack  fly over the crowd' }]],
     ];
 

@@ -450,7 +450,7 @@ export function simTick(dt: number): void {
     S.actDebt--;
     const a = crowd[Math.floor(rnd() * n)];
     if (a.viewer) continue; // real viewers only move when they ask to
-    emote(a, pick(['clap', 'clap', 'phone', 'lighter', 'jump', 'dance', 'dance', 'flag'] as ActionId[]));
+    emote(a, pick(['clap', 'clap', 'phone', 'lighter', 'jump', 'dance', 'dance', 'flag', 'hands'] as ActionId[]));
   }
   S.actDebt = Math.min(S.actDebt, 5);
 }

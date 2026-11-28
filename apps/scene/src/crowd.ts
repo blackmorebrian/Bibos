@@ -87,6 +87,7 @@ void main() {
   float headDip = 0.05 * amp * pow(1.0 - ph, 3.0);
 
   if (em == 7.0) { R = vec2(0.46, -1.95 - 0.2 * s1); }
+  else if (em == 9.0) { float sw = sin(b * PI) * 0.14; L = vec2(-0.5 + sw, -2.2 - 0.12 * s1); R = vec2(0.5 + sw, L.y); lean += sw * 0.3; } // hands up, swaying to the beat
   else if (em == 1.0) { float o = abs(sin(b * PI)); L = vec2(-(0.04 + 0.27 * o), -2.25); R = vec2(0.04 + 0.27 * o, -2.25); }
   else if (em == 2.0) { R = vec2(0.46, -2.0 + sin(t * 1.3 + seed) * 0.04); }
   else if (em == 3.0) { R = vec2(0.5 + sin(t * 1.2 + seed) * 0.09, -2.0); }

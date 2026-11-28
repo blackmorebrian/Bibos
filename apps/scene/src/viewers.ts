@@ -27,7 +27,7 @@ const BOTS = new Set([
 export const isBot = (login: string) => BOTS.has(login) || login.endsWith('bot');
 
 const COMMANDS: Record<string, ActionId> = {
-  '!clap': 'clap', '!phone': 'phone', '!lighter': 'lighter', '!jump': 'jump', '!dance': 'dance', '!flag': 'flag', '!wave': 'flag',
+  '!clap': 'clap', '!phone': 'phone', '!lighter': 'lighter', '!jump': 'jump', '!dance': 'dance', '!flag': 'flag', '!wave': 'flag', '!hands': 'hands', '!handsup': 'hands',
 };
 
 const byLogin = new Map<string, Bibo>();

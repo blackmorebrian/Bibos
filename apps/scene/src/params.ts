@@ -37,8 +37,8 @@ export const params = {
   labels: q.get('labels') !== '0',
   /** Twitch channel to read chat from (anonymous, read-only). Empty = fake chat. */
   channel: channelParam.replace(/^#/, '').trim().toLowerCase(),
-  /** Minutes between automatic "how to join" cards (0 = only on !bibohelp or the C key). */
-  help: num('help', 10),
+  /** Minutes between automatic "how to join" cards (0 = only when asked: desk button, !bibohelp or the C key). */
+  help: num('help', 0),
   /** Seconds a chat message takes to reach the scene; "!dj beat" subtracts it so the downbeat lands right. */
   beatlag: num('beatlag', 0.3),
   /** Painted far-away festival crowd behind the real Bibos (scenery, not counted). 0 = open field. */

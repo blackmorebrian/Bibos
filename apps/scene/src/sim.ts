@@ -88,7 +88,7 @@ export const S = {
   /** Pixel screens either side of the main screen: auto/pattern/image name, or 'text'. */
   screens: { mode: 'auto', text: '' },
   /** When the "how to join" commands card last appeared (first auto-show ~30 s after load). */
-  helpAt: -(Math.max(1, params.help) * 60) + 30,
+  helpAt: params.help > 0 ? -(params.help * 60) + 30 : -999, // with auto-show off, it never appears on its own
   /** Minutes between automatic commands cards (0 = never); the light desk can change it. */
   helpEvery: params.help,
   midZ: 8,

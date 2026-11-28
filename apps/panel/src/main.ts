@@ -352,7 +352,7 @@ function render(): void {
   mark('pace', s.pace ?? 'normal');
   mark('world', s.world ?? 'festival');
   mark('strobeRate', String(s.strobeRate ?? 1));
-  mark('helpEvery', String(s.helpEvery ?? 10));
+  mark('helpEvery', String(s.helpEvery ?? 0));
   $('helpShow').classList.toggle('on', !!s.helpUp);
   paintHolds();
   paintDrone();

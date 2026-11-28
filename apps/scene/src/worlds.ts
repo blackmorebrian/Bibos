@@ -16,7 +16,7 @@ import { S, reduceMotion } from './sim';
 export const WORLDS = ['festival', 'space'] as const;
 export type WorldName = (typeof WORLDS)[number];
 
-const TRIP = 6;
+export const TRIP = 6;
 const SWAP = 0.5; // fraction of the trip where the world swaps (screen fully covered)
 
 export const worldState = {

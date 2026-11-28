@@ -2,6 +2,8 @@
  * 2D overlay canvas on top of WebGL: name labels, hype meter, stream tags,
  * "CHAT EARNED THIS" banner, drop flash, HUD.
  */
+import { drawSucked } from './sucked';
+import { worldState, TRIP } from './worlds';
 import * as THREE from 'three';
 import { clamp, HEADS, HATS, EXTRAS, PATTERNS, BODY_COLORS, BODY_COLOR_NAMES, SHIRT_COLORS, SHIRT_COLOR_NAMES } from '@bibos/shared';
 import { HELP_SECONDS, joinedCount } from './viewers';
@@ -45,11 +47,14 @@ export class Overlay {
     const m = 26 * k;
     this.safe = this.portrait ? { top: 150 * k, right: 150 * k, bottom: 430 * k } : { top: m, right: m, bottom: m };
 
-    if (params.labels) this.labels(cam, t, beat, k);
+    // Name tags hide while the wormhole fills the screen (the victims carry their own).
+    const trip = (t - worldState.at) / TRIP;
+    if (params.labels && !(trip > 0.12 && trip < 0.85)) this.labels(cam, t, beat, k);
     this.tags(k);
     this.joinToasts(t, k);
     this.meter(t, k);
     if (t - S.helpAt < HELP_SECONDS) this.helpCard(t - S.helpAt, k);
+    try { drawSucked(g, W, H, k); } catch (e) { console.warn('wormhole victims', e); }
     if (S.flash > 0.01 && !reduceMotion) {
       g.globalCompositeOperation = 'lighter';
       g.fillStyle = `rgba(255,255,255,${S.flash * 0.55})`;

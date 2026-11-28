@@ -13,7 +13,7 @@
 import * as THREE from 'three';
 import { S, reduceMotion } from './sim';
 
-export const WORLDS = ['festival', 'space'] as const;
+export const WORLDS = ['festival', 'space', 'underwater'] as const;
 export type WorldName = (typeof WORLDS)[number];
 
 export const TRIP = 6;
@@ -28,13 +28,13 @@ export const worldState = {
   at: -99,
   /** How far the crowd is lifted off the ground by the wormhole, 0..1. */
   lift: 0,
-  /** Low gravity, 0 (normal) .. 1 (space). */
+  /** Low gravity, 0 (normal) .. 1 (space); underwater floats a bit less. */
   grav: 0,
 };
 
 /** Start a trip to another world. Ignored while already travelling. */
 export function goWorld(name: string): void {
-  const w = name === 'home' ? 'festival' : name;
+  const w = ({ home: 'festival', water: 'underwater', ocean: 'underwater', sea: 'underwater' } as Record<string, string>)[name] ?? name;
   if (!(WORLDS as readonly string[]).includes(w)) return;
   if (S.t - worldState.at < TRIP) return;
   if (w === worldState.current) return;
@@ -114,7 +114,7 @@ export class Worlds {
       this.u.uOpen.value = 0; this.u.uFlash.value = 0; w.lift = 0;
     }
     // Gravity eases in and out with the world (it's covered by the flash anyway).
-    const g = w.current === 'space' ? 1 : 0;
+    const g = w.current === 'space' ? 1 : w.current === 'underwater' ? 0.7 : 0; // space floats most, water a bit
     w.grav += (g - w.grav) * Math.min(1, 0.1);
     if (Math.abs(g - w.grav) < 0.001) w.grav = g;
     this.u.uTime.value = t;

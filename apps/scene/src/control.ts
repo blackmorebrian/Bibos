@@ -11,7 +11,7 @@ import { worldState } from './worlds';
 export interface HubStatus { state: string }
 
 /** Bump when the desk needs something new from the crowd; the desk asks for a refresh of older ones. */
-export const CROWD_VERSION = 9;
+export const CROWD_VERSION = 10;
 
 /** The desk's camera monitor: while a desk is watching this crowd, send it small snapshots of the live picture. */
 const monitor = { until: 0, last: 0, busy: false, send: null as null | ((data: string) => void) };

@@ -228,7 +228,7 @@ requestAnimationFrame(frame);
 
 // Debug handle for the browser console.
 (window as any).__bibos = {
-  S, crowd, crowdR, renderer, scene, camera, atlas, stats, worldState,
+  S, crowd, crowdR, renderer, scene, camera, atlas, stats, worldState, drone,
   /** Test hook: pretend someone typed in chat, e.g. __bibos.say('kevin', '!bibo') or say('kevin', 'Kappa', '25:0-4'). */
   say: (login: string, text: string, emotes = '', broadcaster = false, sub = false) =>
     onChat({ login: login.toLowerCase(), display: login, color: '', text, emotes: parseEmotes(emotes), emoteAt: parseEmoteRanges(emotes), mod: false, broadcaster, sub, id: String(Math.random()) }),

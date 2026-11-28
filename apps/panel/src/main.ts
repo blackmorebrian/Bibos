@@ -16,7 +16,7 @@ const roomIn = $<HTMLInputElement>('room'), passIn = $<HTMLInputElement>('passwo
 const loginMsg = $('loginMsg'), dot = $('dot'), statusText = $('statusText');
 
 /** The crowd version this desk expects (CROWD_VERSION in the scene's control.ts). */
-const CROWD_VERSION = 9;
+const CROWD_VERSION = 10;
 
 interface SceneState {
   v?: number; id?: string; layout?: string;

@@ -13,6 +13,7 @@ import { IMAGES, textColumns } from './screens';
 import { glows } from './bloom';
 import { chaseLevel, strobeLevel } from './looks';
 import { SpaceProps, type WorldName } from './worlds';
+import { UnderwaterProps } from './underwater';
 
 export const PALS = [['#ff3d81', '#19d3c5'], ['#ffc21a', '#7c5cff'], ['#19d3c5', '#ff7a2f'], ['#ff4fd8', '#ffe066']];
 const WHITE = new THREE.Color('#ffffff');
@@ -98,14 +99,14 @@ function shape(points: number[][], z: number, mat: THREE.Material): THREE.Mesh {
 
 /* ---------- sky: fullscreen gradient + stars, horizon tracked from the camera ---------- */
 function makeSky(): { mesh: THREE.Mesh; uniforms: Record<string, THREE.IUniform> } {
-  const uniforms = { uRes: { value: new THREE.Vector2(1920, 1080) }, uHy: { value: 600 }, uSpace: { value: 0 }, uTime: { value: 0 } };
+  const uniforms = { uRes: { value: new THREE.Vector2(1920, 1080) }, uHy: { value: 600 }, uWorld: { value: 0 }, uTime: { value: 0 } };
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
   const mat = new THREE.ShaderMaterial({
     uniforms,
     vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: /* glsl */ `
-uniform vec2 uRes; uniform float uHy, uSpace, uTime;
+uniform vec2 uRes; uniform float uHy, uWorld, uTime;
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 void main(){
   float H = uRes.y;
@@ -122,7 +123,7 @@ void main(){
     vec2 d = abs(gl_FragCoord.xy - sp);
     if (r < 0.85 && d.x < sz && d.y < sz) col = vec3(1.0, 0.992, 0.965);
   }
-  if (uSpace > 0.5) {
+  if (uWorld > 0.5 && uWorld < 1.5) {
     // Space: near-black at the top, deep violet at the horizon, soft nebula clouds, lots of twinkling stars.
     vec2 q = gl_FragCoord.xy / H;
     col = mix(vec3(0.12, 0.05, 0.30), vec3(0.015, 0.008, 0.05), smoothstep(0.0, 0.75, t > 0.0 ? 1.0 - t : 1.0));
@@ -139,6 +140,18 @@ void main(){
       float d = length(gl_FragCoord.xy - sp);
       if (r < 0.8) col = mix(col, vec3(1.0, 0.97, 0.92), smoothstep(sz * 1.6, sz * 0.4, d) * tw);
     }
+  } else if (uWorld > 1.5) {
+    // Underwater: bright teal toward the surface, deep blue toward the horizon, slanting light rays.
+    vec2 q = gl_FragCoord.xy / H;
+    float up = 1.0 - t;
+    col = mix(vec3(0.03, 0.15, 0.30), vec3(0.16, 0.58, 0.72), smoothstep(0.0, 0.95, up));
+    float rx = q.x + q.y * 0.35;
+    float rays = pow(max(0.0, sin(rx * 7.0 + sin(rx * 2.3 + uTime * 0.21) * 1.7 + uTime * 0.12)), 8.0)
+               + 0.6 * pow(max(0.0, sin(rx * 13.0 - uTime * 0.17 + 1.3)), 12.0);
+    col += vec3(0.55, 0.9, 1.0) * rays * 0.22 * smoothstep(0.1, 0.9, up);
+    // The surface shimmering far above.
+    float sh = sin(q.x * 40.0 + uTime * 1.3 + sin(q.x * 9.0 - uTime) * 2.0) * sin(q.x * 23.0 - uTime * 0.9);
+    col += vec3(0.7, 1.0, 1.0) * smoothstep(0.6, 1.0, sh) * smoothstep(0.82, 1.0, up) * 0.35;
   }
   gl_FragColor = vec4(col, 1.0);
 }`,
@@ -255,6 +268,9 @@ export class World {
   private festivalOnly: THREE.Object3D[] = [];
   private groundMat = basic('#241577');
   private space = new SpaceProps();
+  private sea = new UnderwaterProps();
+  private lipMat = basic('#ff3d81');
+  private deckMat = basic('#3c28c4');
   private chatBright: THREE.Mesh[] = [];
 
   constructor(screenTex: THREE.Texture, private chatTex: THREE.Texture) {
@@ -271,7 +287,7 @@ export class World {
     const farHills = shape([[-400, 0], [-300, 34], [-210, 16], [-130, 44], [-60, 20], [20, 38], [110, 18], [210, 46], [310, 20], [400, 0]], 320, basic('#2b1387'));
     g.add(farHills);
     this.festivalOnly.push(farHills);
-    g.add(this.space.group);
+    g.add(this.space.group, this.sea.group);
     this.buildFerris();
     this.buildFlags();
     // Front of house: the side-screen poles carry a truss crossbar, with towers at each end.
@@ -410,11 +426,11 @@ export class World {
     screenLit.map = screenTex;
     chatLit.map = this.chatTex;
 
-    const deck = new THREE.Mesh(new THREE.PlaneGeometry(100, 15), basic('#3c28c4'));
+    const deck = new THREE.Mesh(new THREE.PlaneGeometry(100, 15), this.deckMat);
     deck.rotation.x = -Math.PI / 2;
     deck.position.set(0, 1.7, -8.5);
     g.add(deck);
-    g.add(rect(-50, 0, 50, 1.7, -1, basic('#ff3d81')));
+    g.add(rect(-50, 0, 50, 1.7, -1, this.lipMat));
     this.deckLeds = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 0.9), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), 25);
     for (let i = 0; i < 25; i++) { this.deckLeds.setMatrixAt(i, new THREE.Matrix4().makeTranslation(-50 + i * 4 + 1, 0.85, -0.99)); this.deckLeds.setColorAt(i, new THREE.Color(PAPER)); }
     g.add(this.deckLeds);
@@ -437,12 +453,16 @@ export class World {
 
   /** Swap the scenery (called while the wormhole covers the screen). The stage and crowd come along. */
   setWorld(w: WorldName): void {
-    const space = w === 'space';
-    for (const o of this.festivalOnly) o.visible = !space;
+    const space = w === 'space', sea = w === 'underwater';
+    for (const o of this.festivalOnly) o.visible = w === 'festival';
     this.space.group.visible = space;
-    this.sky.uniforms.uSpace.value = space ? 1 : 0;
-    this.groundMat.color.set(space ? '#3d3474' : '#241577');
-    this.seaUniforms.uHaze.value.set(space ? '#2c2560' : '#2b1387');
+    this.sea.group.visible = sea;
+    this.sky.uniforms.uWorld.value = space ? 1 : sea ? 2 : 0;
+    this.groundMat.color.set(space ? '#3d3474' : sea ? '#2f6f7a' : '#241577');
+    this.seaUniforms.uHaze.value.set(space ? '#2c2560' : sea ? '#14506e' : '#2b1387');
+    // Underwater, the stage deck is the ship's timber.
+    this.lipMat.color.set(sea ? '#6b4433' : '#ff3d81');
+    this.deckMat.color.set(sea ? '#5a3a2b' : '#3c28c4');
   }
 
   update(camera: THREE.PerspectiveCamera, t: number, beat: number, W: number, H: number): void {
@@ -457,7 +477,7 @@ export class World {
 
     const back = fwd.z < 0;
     this.seaFront.visible = !back;
-    try { this.space.update(t, back); } catch (e) { console.warn('space scenery', e); } // never let new scenery stop the show
+    try { this.space.update(t, back); this.sea.update(t, W, H); } catch (e) { console.warn('world scenery', e); } // never let new scenery stop the show
     this.seaUniforms.uBeat.value = beat;
     this.seaUniforms.uE.value = S.E;
     this.seaUniforms.uDim.value = S.dim;

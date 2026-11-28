@@ -168,7 +168,7 @@ button.on kbd.key, .hold.held kbd.key { color: inherit; }
 @media (hover: none), (pointer: coarse) { kbd.key { display: none; } }
 
 /* Camera monitor */
-.monitor { justify-self: center; position: relative; display: grid; place-items: center; background: #000; border-radius: 12px; overflow: hidden; aspect-ratio: 16 / 9; max-height: 46vh; border: 2px solid var(--line); }
+.monitor { justify-self: center; width: min(100%, calc(46vh * 16 / 9)); position: relative; display: grid; place-items: center; background: #000; border-radius: 12px; overflow: hidden; aspect-ratio: 16 / 9; border: 2px solid var(--line); }
 .monitor img, .monitor video { width: 100%; height: 100%; object-fit: contain; display: block; grid-area: 1 / 1; }
 .monitor video, .monitor.video img, .monitor img:not([src]) { display: none; }
 .monitor.video video { display: block; }

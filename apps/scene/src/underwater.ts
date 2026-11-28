@@ -418,8 +418,7 @@ export class UnderwaterProps {
       s.fish.forEach((f, i) => {
         const o = s.offs[i];
         f.position.set(cx + o.x + Math.sin(t * 2 + i) * 0.5, s.y + o.y + Math.sin(t * 1.5 + i * 1.7) * 0.6, s.z + o.z);
-        const facing = (dir >= 0 ? 1 : -1) * (s.z > 0 ? -1 : 1); // seen from behind on the crowd side
-        f.scale.x = Math.abs(f.scale.x) * facing;
+        f.scale.x = Math.abs(f.scale.x) * (dir >= 0 ? 1 : -1); // head (+x) always points the way the school swims
       });
     }
     for (const j of this.jellies) {

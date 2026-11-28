@@ -3,6 +3,7 @@
  * rows), action commands, emotes floating from the sender's head, chat heat,
  * and bans/timeouts removing the Bibo. Joined viewers survive a page reload.
  */
+import { goWorld } from './worlds';
 import {
   ACTIONS, BODY_COLORS, BODY_COLOR_NAMES, EXTRAS, HATS, HEADS, PATTERNS, SHIRT_COLORS, SHIRT_COLOR_NAMES,
   mulberry, type ActionId, type BiboLook,
@@ -231,6 +232,7 @@ export function applyCommand(what: string, arg: string, lag = 0): void {
       else if (arg === 'on' || (!arg && !drone.on)) droneOn();
       else droneOff();
       break;
+    case 'world': goWorld(arg.trim().toLowerCase()); break; // festival (or home) / space
     case 'fly': droneFly(arg.split(/[\s,]+/).map(Number)); break; // desk sticks: "fly forward right up turn tilt", each -1..1
     case 'cut': autoCut(Math.floor(S.beat / 4)); break; // next shot now (stays on auto if it was)
     case 'pace': if (['slow', 'normal', 'fast'].includes(arg)) S.cam.pace = arg as 'slow' | 'normal' | 'fast'; break;

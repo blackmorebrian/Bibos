@@ -7,6 +7,7 @@
  * and only re-uploaded when the order or a Bibo's state changed.
  */
 import * as THREE from 'three';
+import { worldState } from './worlds';
 import { BODY_COLORS, SHIRT_COLORS, HEAD_TOP, HEADS, JET_SECONDS } from '@bibos/shared';
 import { type Atlas, headCell, hatCell, bodyCell } from '@bibos/bibo-art';
 import { S, crowd, jetLift, type Bibo } from './sim';
@@ -39,7 +40,7 @@ attribute vec4 iC; // cellBodyF, cellBodyB, color, shirt
 attribute vec4 iD; // off, amp, seed, hype
 attribute vec4 iE; // em, emEnd, born, holdPack
 
-uniform float uTime, uBeat, uE, uDim, uLights, uLightsAt, uWaveAt, uBack, uHideDepth, uTargetId, uGlow;
+uniform float uTime, uBeat, uE, uDim, uLights, uLightsAt, uWaveAt, uBack, uHideDepth, uTargetId, uGlow, uLift, uGrav;
 uniform vec3 uCamRight, uCamUp, uCamFwd;
 uniform vec3 uAtlas; // cols, cellPx, pad
 uniform vec2 uAtlasSize;
@@ -117,6 +118,14 @@ void main() {
   if (wd > 0.0 && wd < 0.6) { float w = sin(wd / 0.6 * PI); hop += w * 0.85; L = vec2(-0.6, -1.2 - 0.9 * w); R = vec2(0.6, L.y); }
   float age = t - iE.z;
   if (age < 0.8) { float k = 1.0 - age / 0.8; flip = cos(k * TAU); hop += k * k * 2.4; }
+  // Other worlds: low gravity (bigger, floatier bounces) and the wormhole lifting everyone up, spinning.
+  hop = hop * (1.0 + uGrav * 1.3) + uGrav * (0.3 + 0.2 * sin(t * 1.3 + seed * 6.0));
+  if (uLift > 0.001) {
+    hop += uLift * (2.5 + 5.0 * fract(seed * 7.13));
+    lean += uLift * sin(t * 5.0 + seed * 3.0) * 0.35;
+    if (uLift > 0.15) flip = cos(t * (4.0 + 3.0 * fract(seed * 3.1)) + seed * 6.0);
+    L = vec2(-0.7, -1.6); R = vec2(0.7, -1.6);
+  }
   if (abs(flip) < 0.06) flip = flip < 0.0 ? -0.06 : 0.06;
 
   bool back = uBack > 0.5;
@@ -260,7 +269,7 @@ export class Crowd {
 
     const common = {
       uTime: { value: 0 }, uBeat: { value: 0 }, uE: { value: 0.5 }, uDim: { value: 0 }, uLights: { value: 0 }, uLightsAt: { value: -99 },
-      uWaveAt: { value: -99 }, uBack: { value: 0 }, uHideDepth: { value: 0 }, uTargetId: { value: -1 },
+      uWaveAt: { value: -99 }, uLift: { value: 0 }, uGrav: { value: 0 }, uBack: { value: 0 }, uHideDepth: { value: 0 }, uTargetId: { value: -1 },
       uCamRight: { value: new THREE.Vector3(1, 0, 0) }, uCamUp: { value: new THREE.Vector3(0, 1, 0) }, uCamFwd: { value: new THREE.Vector3(0, 0, 1) },
       uAtlas: { value: new THREE.Vector3(atlas.cols, atlas.cellPx, atlas.pad) },
       uAtlasSize: { value: new THREE.Vector2(atlas.width, atlas.height) },
@@ -349,6 +358,8 @@ export class Crowd {
     u.uLights.value = S.lights ? 1 : 0;
     u.uLightsAt.value = S.lightsAt;
     u.uWaveAt.value = S.waveAt;
+    u.uLift.value = worldState.lift;
+    u.uGrav.value = worldState.grav;
     u.uBack.value = fwd.z < 0 ? 1 : 0;
     u.uGlowI.value = Math.min(0.6, S.dim * 0.75);
     this.glowMesh.visible = S.dim > 0.01;
@@ -401,6 +412,9 @@ export function poseHop(a: Bibo, t: number, beat: number): { hop: number; em: nu
   if (wd > 0 && wd < 0.6) hop += Math.sin((wd / 0.6) * Math.PI) * 0.85;
   const age = t - a.born;
   if (age < 0.8) { const k = 1 - age / 0.8; hop += k * k * 2.4; }
+  const g = worldState.grav, lift = worldState.lift, fr = (x: number) => x - Math.floor(x);
+  hop = hop * (1 + g * 1.3) + g * (0.3 + 0.2 * Math.sin(t * 1.3 + a.seed * 6));
+  if (lift > 0.001) hop += lift * (2.5 + 5 * fr(a.seed * 7.13));
   return { hop, em };
 }
 

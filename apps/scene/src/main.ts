@@ -22,6 +22,7 @@ import { TwitchChat, parseEmotes, parseEmoteRanges, type ChatMessage } from './t
 import { handleChat, removeViewer, restoreViewers, joinedCount, handleSub, isBot } from './viewers';
 import { ChatWall } from './chatwall';
 import { connectHub, monitorFrame } from './control';
+import { Worlds, worldState } from './worlds';
 
 // Flat paper colors: treat every color value as final sRGB, like Canvas 2D.
 THREE.ColorManagement.enabled = false;
@@ -74,6 +75,8 @@ const crowdR = new Crowd(atlas);
 const lights = new Lights();
 const fx = new Fx(atlas, crowdR.baseTex);
 scene.add(world.group, crowdR.mesh, crowdR.glowMesh, lights.group, fx.group);
+const worlds = new Worlds();
+worlds.onSwap = (w) => world.setWorld(w);
 
 // Real Twitch chat (read-only, anonymous). Without ?channel= the fake chat runs.
 /** Every chat message drives the crowd, and (bots aside) goes on the side-screen chat wall. */
@@ -173,6 +176,7 @@ function frame(): void {
   crowdR.update(camera, t, beat);
   const W = renderer.domElement.width, H = renderer.domElement.height;
   if (S.screens.mode === 'chat') chatWall.update();
+  try { worlds.update(t, W, H); } catch (e) { console.warn('worlds', e); }
   world.update(camera, t, beat, W, H);
   lights.update(t, beat, back);
   fx.update(t, dt, back);
@@ -182,6 +186,12 @@ function frame(): void {
   renderer.render(scene, camera);
   bloom.strength = params.bloom * S.ld.glow * (isBlackout() && S.blind < 0.05 && S.ld.lasers !== 'on' && S.hold.lasers < performance.now() / 1000 ? 0.3 : 1);
   bloom.render(scene, camera);
+  if (worlds.active) { // the wormhole goes over everything, glow included
+    const ac = renderer.autoClear;
+    renderer.autoClear = false;
+    renderer.render(worlds.overlay, worlds.overlayCam);
+    renderer.autoClear = ac;
+  }
   stats.gpuEnd();
   monitorFrame(renderer.domElement);
 
@@ -218,7 +228,7 @@ requestAnimationFrame(frame);
 
 // Debug handle for the browser console.
 (window as any).__bibos = {
-  S, crowd, crowdR, renderer, scene, camera, atlas, stats,
+  S, crowd, crowdR, renderer, scene, camera, atlas, stats, worldState,
   /** Test hook: pretend someone typed in chat, e.g. __bibos.say('kevin', '!bibo') or say('kevin', 'Kappa', '25:0-4'). */
   say: (login: string, text: string, emotes = '', broadcaster = false, sub = false) =>
     onChat({ login: login.toLowerCase(), display: login, color: '', text, emotes: parseEmotes(emotes), emoteAt: parseEmoteRanges(emotes), mod: false, broadcaster, sub, id: String(Math.random()) }),

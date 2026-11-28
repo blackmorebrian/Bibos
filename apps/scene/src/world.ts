@@ -12,6 +12,7 @@ import { params } from './params';
 import { IMAGES, textColumns } from './screens';
 import { glows } from './bloom';
 import { chaseLevel, strobeLevel } from './looks';
+import { SpaceProps, type WorldName } from './worlds';
 
 export const PALS = [['#ff3d81', '#19d3c5'], ['#ffc21a', '#7c5cff'], ['#19d3c5', '#ff7a2f'], ['#ff4fd8', '#ffe066']];
 const WHITE = new THREE.Color('#ffffff');
@@ -97,14 +98,14 @@ function shape(points: number[][], z: number, mat: THREE.Material): THREE.Mesh {
 
 /* ---------- sky: fullscreen gradient + stars, horizon tracked from the camera ---------- */
 function makeSky(): { mesh: THREE.Mesh; uniforms: Record<string, THREE.IUniform> } {
-  const uniforms = { uRes: { value: new THREE.Vector2(1920, 1080) }, uHy: { value: 600 } };
+  const uniforms = { uRes: { value: new THREE.Vector2(1920, 1080) }, uHy: { value: 600 }, uSpace: { value: 0 }, uTime: { value: 0 } };
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
   const mat = new THREE.ShaderMaterial({
     uniforms,
     vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: /* glsl */ `
-uniform vec2 uRes; uniform float uHy;
+uniform vec2 uRes; uniform float uHy, uSpace, uTime;
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 void main(){
   float H = uRes.y;
@@ -120,6 +121,24 @@ void main(){
     float sz = (r < 0.2 ? 2.0 : 1.0) * H / 900.0;
     vec2 d = abs(gl_FragCoord.xy - sp);
     if (r < 0.85 && d.x < sz && d.y < sz) col = vec3(1.0, 0.992, 0.965);
+  }
+  if (uSpace > 0.5) {
+    // Space: near-black at the top, deep violet at the horizon, soft nebula clouds, lots of twinkling stars.
+    vec2 q = gl_FragCoord.xy / H;
+    col = mix(vec3(0.12, 0.05, 0.30), vec3(0.015, 0.008, 0.05), smoothstep(0.0, 0.75, t > 0.0 ? 1.0 - t : 1.0));
+    float n = sin(q.x * 3.1 + sin(q.y * 4.3) * 1.6) * sin(q.y * 2.7 - q.x * 1.3 + 1.7) + 0.5 * sin(q.x * 7.3 + q.y * 5.1);
+    col += vec3(0.55, 0.12, 0.45) * smoothstep(0.35, 1.2, n) * 0.35;
+    col += vec3(0.05, 0.45, 0.50) * smoothstep(0.45, 1.3, -n) * 0.25;
+    for (int L = 0; L < 2; L++) {
+      float cs = H / (L == 0 ? 22.0 : 9.0);
+      vec2 cell = floor(gl_FragCoord.xy / cs);
+      float r = h21(cell + float(L) * 17.0);
+      vec2 sp = (cell + vec2(h21(cell + 7.1), h21(cell + 3.3))) * cs;
+      float sz = (L == 1 ? 1.6 : 0.9) * H / 900.0;
+      float tw = 0.6 + 0.4 * sin(uTime * (1.5 + r * 3.0) + r * 40.0);
+      float d = length(gl_FragCoord.xy - sp);
+      if (r < 0.8) col = mix(col, vec3(1.0, 0.97, 0.92), smoothstep(sz * 1.6, sz * 0.4, d) * tw);
+    }
   }
   gl_FragColor = vec4(col, 1.0);
 }`,
@@ -232,20 +251,27 @@ export class World {
 
   /** The two side-screen chat walls (shown instead of the pixels in chat mode). */
   private chatScreens: THREE.Mesh[] = [];
+  /** Festival scenery that leaves when the crowd goes to another world (mountains, ferris wheel, flags). */
+  private festivalOnly: THREE.Object3D[] = [];
+  private groundMat = basic('#241577');
+  private space = new SpaceProps();
   private chatBright: THREE.Mesh[] = [];
 
   constructor(screenTex: THREE.Texture, private chatTex: THREE.Texture) {
     const g = this.group;
     g.add(this.sky.mesh);
 
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 430), basic('#241577'));
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 430), this.groundMat);
     ground.rotation.x = -Math.PI / 2;
     ground.position.set(0, 0, 185);
     ground.renderOrder = -90;
     g.add(ground);
 
     // Far side (seen from the DJ's view)
-    g.add(shape([[-400, 0], [-300, 34], [-210, 16], [-130, 44], [-60, 20], [20, 38], [110, 18], [210, 46], [310, 20], [400, 0]], 320, basic('#2b1387')));
+    const farHills = shape([[-400, 0], [-300, 34], [-210, 16], [-130, 44], [-60, 20], [20, 38], [110, 18], [210, 46], [310, 20], [400, 0]], 320, basic('#2b1387'));
+    g.add(farHills);
+    this.festivalOnly.push(farHills);
+    g.add(this.space.group);
     this.buildFerris();
     this.buildFlags();
     // Front of house: the side-screen poles carry a truss crossbar, with towers at each end.
@@ -308,16 +334,20 @@ export class World {
     grp.add(spin);
     this.ferrisSpin = spin;
     this.group.add(grp);
+    this.festivalOnly.push(grp);
   }
 
   private buildFlags(): void {
     const list = [[-30, 36], [-14, 52], [4, 40], [18, 62], [33, 44], [-44, 70], [46, 78]];
     list.forEach(([x, z], i) => {
-      this.group.add(rect(x - 0.08, 0, x + 0.08, 9, z, basic(PAPER)));
+      const pole = rect(x - 0.08, 0, x + 0.08, 9, z, basic(PAPER));
+      this.group.add(pole);
+      this.festivalOnly.push(pole);
       const f = shape([[0, 0], [-1.6, -0.6], [-3.2, -1], [0, -2.1]], 0, basic(CF[i % CF.length]));
       f.position.set(x, 9, z - 0.02);
       this.group.add(f);
       this.flags.push(f);
+      this.festivalOnly.push(f);
     });
   }
 
@@ -329,6 +359,7 @@ export class World {
       const mesh = shape(peaks.map(([x, y]) => [x * l, y * l]), -20 + i * 0.2, mat);
       g.add(mesh);
       this.mountains.push({ mesh, mat, i });
+      this.festivalOnly.push(mesh);
     });
     g.add(rect(-28, 1.7, 28, 33, -18, basic('#1c1266')));
     const cells: THREE.Matrix4[] = [];
@@ -404,6 +435,16 @@ export class World {
     }
   }
 
+  /** Swap the scenery (called while the wormhole covers the screen). The stage and crowd come along. */
+  setWorld(w: WorldName): void {
+    const space = w === 'space';
+    for (const o of this.festivalOnly) o.visible = !space;
+    this.space.group.visible = space;
+    this.sky.uniforms.uSpace.value = space ? 1 : 0;
+    this.groundMat.color.set(space ? '#3d3474' : '#241577');
+    this.seaUniforms.uHaze.value.set(space ? '#2c2560' : '#2b1387');
+  }
+
   update(camera: THREE.PerspectiveCamera, t: number, beat: number, W: number, H: number): void {
     // Horizon line for the sky gradient.
     const fwd = new THREE.Vector3();
@@ -411,10 +452,12 @@ export class World {
     const far = new THREE.Vector3(camera.position.x, 0, camera.position.z + (fwd.z < 0 ? -900 : 900)).project(camera);
     const hy = (1 - far.y) * 0.5 * H;
     this.sky.uniforms.uRes.value.set(W, H);
+    this.sky.uniforms.uTime.value = t;
     this.sky.uniforms.uHy.value = Math.min(H * 1.4, Math.max(H * 0.05, hy));
 
     const back = fwd.z < 0;
     this.seaFront.visible = !back;
+    try { this.space.update(t, back); } catch (e) { console.warn('space scenery', e); } // never let new scenery stop the show
     this.seaUniforms.uBeat.value = beat;
     this.seaUniforms.uE.value = S.E;
     this.seaUniforms.uDim.value = S.dim;

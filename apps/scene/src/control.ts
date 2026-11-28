@@ -6,11 +6,12 @@ import { S, clock, crowd, live } from './sim';
 import { params } from './params';
 import { applyCommand, joinedCount, HELP_SECONDS } from './viewers';
 import { drone } from './drone';
+import { worldState } from './worlds';
 
 export interface HubStatus { state: string }
 
 /** Bump when the desk needs something new from the crowd; the desk asks for a refresh of older ones. */
-export const CROWD_VERSION = 7;
+export const CROWD_VERSION = 8;
 
 /** The desk's camera monitor: while a desk is watching this crowd, send it small snapshots of the live picture. */
 const monitor = { until: 0, last: 0, busy: false, send: null as null | ((data: string) => void) };
@@ -91,7 +92,7 @@ export function connectHub(): HubStatus {
     const L = S.ld;
     ws.send(JSON.stringify({
       type: 'state', v: CROWD_VERSION, id, layout: innerHeight > innerWidth ? 'vertical' : 'wide', look: S.look, chase: S.chase, colors: L.colors, intensity: L.intensity, glow: L.glow, speed: L.speed, lasers: L.lasers, laserLook: L.laserLook,
-      strobe: L.strobe, strobeRate: L.strobeRate, blackout: L.blackout, blinder: L.blinder, lights: S.lights, bpm: clock.bpm, shot: S.shot, auto: S.auto, drone: drone.on,
+      strobe: L.strobe, strobeRate: L.strobeRate, blackout: L.blackout, blinder: L.blinder, lights: S.lights, bpm: clock.bpm, shot: S.shot, auto: S.auto, drone: drone.on, world: worldState.target,
       zoom: S.zoom, pan: S.cam.panX, height: S.cam.panY, pace: S.cam.pace, screens: S.screens.mode, helpUp: S.t - S.helpAt < HELP_SECONDS, helpEvery: S.helpEvery, screenText: S.screens.text,
       viewers: live ? joinedCount() : crowd.length, demoFill: S.demo.fill, demoChat: S.demo.chat,
     }));

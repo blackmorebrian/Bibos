@@ -16,12 +16,12 @@ const roomIn = $<HTMLInputElement>('room'), passIn = $<HTMLInputElement>('passwo
 const loginMsg = $('loginMsg'), dot = $('dot'), statusText = $('statusText');
 
 /** The crowd version this desk expects (CROWD_VERSION in the scene's control.ts). */
-const CROWD_VERSION = 7;
+const CROWD_VERSION = 8;
 
 interface SceneState {
   v?: number; id?: string; layout?: string;
   look: string; chase?: string; colors: [string, string] | null; intensity: number; speed: number; lasers: string; laserLook?: string;
-  strobe: boolean; blackout: boolean; blinder?: boolean; drone?: boolean; lights: boolean; bpm: number; shot: string; auto: boolean; viewers: number;
+  strobe: boolean; blackout: boolean; blinder?: boolean; drone?: boolean; world?: string; lights: boolean; bpm: number; shot: string; auto: boolean; viewers: number;
   helpUp?: boolean; demoFill?: number; demoChat?: number; strobeRate?: number; glow?: number; helpEvery?: number; zoom?: number; pan?: number; height?: number; pace?: string; screens?: string; screenText?: string;
 }
 let state: SceneState | null = null;
@@ -322,6 +322,7 @@ function render(): void {
   mark('laserLook', s.laserLook ?? 'auto');
   mark('shot', s.drone ? 'drone' : s.auto ? 'auto' : s.shot);
   mark('pace', s.pace ?? 'normal');
+  mark('world', s.world ?? 'festival');
   mark('strobeRate', String(s.strobeRate ?? 1));
   mark('helpEvery', String(s.helpEvery ?? 10));
   $('helpShow').classList.toggle('on', !!s.helpUp);

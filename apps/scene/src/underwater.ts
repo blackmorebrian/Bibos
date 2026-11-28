@@ -10,6 +10,7 @@
  */
 import * as THREE from 'three';
 import { glows } from './bloom';
+import { fireHooks } from './pyro';
 
 const mat = (color: string, opts: Partial<THREE.MeshBasicMaterialParameters> = {}) =>
   new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, fog: false, ...opts });
@@ -51,6 +52,9 @@ function disc(x: number, y: number, z: number, r: number, m: THREE.Material, seg
 const WOOD = '#6b4433', WOOD_DARK = '#4a2c20', WOOD_LINE = '#3a2219', GOLD = '#e0b04a', SAIL = '#d9ccaa', HOLE = '#1c110c';
 
 /* ---------- the sunken ship, built around the stage ---------- */
+/** Where the cannons sit, in the ship's own coordinates (filled in by buildShip). */
+const CANNONS: THREE.Vector3[] = [];
+
 function buildShip(): THREE.Group {
   const ship = new THREE.Group();
   const wood = mat(WOOD), dark = mat(WOOD_DARK), line = mat(WOOD_LINE), gold = mat(GOLD), sail = mat(SAIL), hole = mat(HOLE);
@@ -72,7 +76,15 @@ function buildShip(): THREE.Group {
     ship.add(w);
   }
   // Cannon ports along the bow and the holes that sank her.
-  for (const x of [52, 60, 68]) ship.add(box(x - 1.4, 14.5, x + 1.4, 17, Z + 0.15, hole));
+  // Cannons poking out of their ports, muzzles toward the crowd: three in the bow, three under the stern windows.
+  const iron = mat('#2b3440'), rim = mat('#56606e');
+  for (const [x, y] of [[52, 16], [60, 16], [68, 16], [-78, 22.5], [-72, 22.5], [-66, 22.5]]) {
+    ship.add(box(x - 1.9, y - 1.9, x + 1.9, y + 1.9, Z + 0.12, hole));
+    ship.add(disc(x, y, Z + 0.3, 1.35, rim, 20));
+    ship.add(disc(x, y, Z + 0.35, 1.0, iron, 20));
+    ship.add(disc(x, y, Z + 0.4, 0.55, mat('#0b0d12'), 16));
+    CANNONS.push(new THREE.Vector3(x, y, Z + 0.5));
+  }
   ship.add(poly([[64, 4], [69, 7], [73, 5], [75, 9], [71, 11], [67, 9.5], [63, 8]], Z + 0.2, hole));
   ship.add(poly([[-74, 12], [-70, 15], [-66, 13], [-65, 17], [-70, 19], [-74, 17]], Z + 0.2, hole));
   // Bowsprit sticking out past the bow, with a rope down to the hull.
@@ -226,8 +238,14 @@ void main(){
   gl_FragColor = vec4(col, 0.16 + caustic * 0.12);
 }`;
 
+/** One cannon's blast: a fireball punching out toward the crowd, then a cloud of smoke and bubbles. */
+interface Blast { at: number; fire: THREE.Mesh[]; smoke: THREE.Mesh[]; drift: number[] }
+
 export class UnderwaterProps {
   readonly group = new THREE.Group();
+  private ship!: THREE.Group;
+  private blasts: Blast[] = [];
+  private queue: { at: number; i: number }[] = [];
   private schools: School[] = [];
   private kelp: Kelp[] = [];
   private jellies: Jelly[] = [];
@@ -240,7 +258,32 @@ export class UnderwaterProps {
   constructor() {
     const g = this.group;
     g.visible = false;
-    g.add(buildShip(), buildSeaFloorProps());
+    this.ship = buildShip();
+    g.add(this.ship, buildSeaFloorProps());
+    // Cannon blasts live inside the ship (so they tilt with it), hidden until fired.
+    const fireCols = ['#ff6a1a', '#ffb52e', '#fff2c2'];
+    for (const c of CANNONS) {
+      const fire = fireCols.map((col, k) => {
+        const m = new THREE.Mesh(new THREE.CircleGeometry(1, 24), mat(col, { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+        m.position.copy(c); m.position.z += 0.1 + k * 0.05; m.visible = false; m.renderOrder = 31;
+        glows(m);
+        this.ship.add(m);
+        return m;
+      });
+      const smoke = [0, 1, 2, 3, 4].map(() => {
+        const m = new THREE.Mesh(new THREE.CircleGeometry(1, 20), mat('#a9cbd8', { transparent: true, depthWrite: false }));
+        m.position.copy(c); m.visible = false; m.renderOrder = 29;
+        this.ship.add(m);
+        return m;
+      });
+      this.blasts.push({ at: -99, fire, smoke, drift: smoke.map(() => (Math.random() - 0.5) * 3) });
+    }
+    // Fire with the flames: all at once, or rippling along the ship for a flame chase.
+    fireHooks.push((now, chase) => {
+      if (!this.group.visible) return;
+      const order = [3, 4, 5, 0, 1, 2]; // stern to bow, left to right
+      order.forEach((i, k) => this.queue.push({ at: now + (chase ? k * 0.14 : Math.random() * 0.12), i }));
+    });
 
     // Out past the crowd: reef ridges and a kelp forest rising above the far crowd.
     g.add(poly([[-400, 0], [-320, 30], [-260, 18], [-200, 44], [-150, 26], [-80, 38], [-20, 20], [60, 42], [130, 24], [200, 50], [280, 22], [400, 0]], 330, mat('#0f3a55')));
@@ -346,6 +389,28 @@ export class UnderwaterProps {
     this.tintU.uTime.value = t;
     this.tintU.uRes.value.set(W, H);
     for (const k of this.kelp) k.m.rotation.z = Math.sin(t * 0.6 + k.phase) * 0.08;
+    // Cannons: start any shots that are due, then animate every blast.
+    for (let q = this.queue.length - 1; q >= 0; q--) if (this.queue[q].at <= t) { this.blasts[this.queue[q].i].at = t; this.queue.splice(q, 1); }
+    this.blasts.forEach((b, i) => {
+      const a = t - b.at, c = CANNONS[i];
+      b.fire.forEach((m, k) => {
+        const life = 0.75 - k * 0.15, q = a / life;
+        m.visible = q >= 0 && q < 1;
+        if (!m.visible) return;
+        const grow = 1 - Math.pow(1 - q, 3);
+        m.scale.setScalar((a < 0.08 ? 4.5 : 1.2 + grow * 5) * (1 - k * 0.25));
+        m.position.set(c.x, c.y + grow * 1.5, c.z + 0.1 + k * 0.05 + grow * 9);
+        (m.material as THREE.MeshBasicMaterial).opacity = Math.pow(1 - q, 1.5);
+      });
+      b.smoke.forEach((m, k) => {
+        const q = (a - 0.15 - k * 0.06) / 3;
+        m.visible = q >= 0 && q < 1;
+        if (!m.visible) return;
+        m.scale.setScalar(1.5 + q * 5 + k * 0.3);
+        m.position.set(c.x + b.drift[k] * (0.5 + q * 2), c.y + q * 10 + k * 0.8, c.z + 6 + q * 3 + k * 0.4);
+        (m.material as THREE.MeshBasicMaterial).opacity = 0.55 * (1 - q);
+      });
+    });
     for (const s of this.schools) {
       // The school swims back and forth across, turning at each end.
       const u = Math.sin(t * s.speed / s.span + s.phase);

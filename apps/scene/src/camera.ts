@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { crowd, S, pick, rnd, emote, reduceMotion, type Bibo, type ShotName } from './sim';
 import { drone, droneOff, updateDrone } from './drone';
+import { worldState } from './worlds';
 
 type Shot = { p: number[]; l: number[]; f: number };
 const SHOTS: Record<ShotName, (t: number) => Shot> = {
@@ -13,10 +14,12 @@ const SHOTS: Record<ShotName, (t: number) => Shot> = {
   over: (t) => ({ p: [Math.cos(t * 0.14) * 5, 10 + S.maxZ * 0.2, S.midZ - 11 + Math.sin(t * 0.11) * 1.5], l: [Math.cos(t * 0.14) * 1.5, 1.5, S.midZ + 7], f: 1.02 }),
   close: (t) => { const a = S.target || crowd[0] || { x: 0, z: 4 }; return { p: [a.x + Math.sin(t * 0.35) * 0.7, 2.05, a.z - 3.7], l: [a.x, 1.55, a.z], f: 0.92 }; },
   back: (t) => ({ p: [Math.sin(t * 0.11) * 6, 8, S.maxZ + 12], l: [Math.sin(t * 0.11) * 2, 13, -17], f: 0.72 }),
+  // Extra wide: far back past the crowd and up high, the whole stage (and the pirate ship's masts) in view.
+  far: (t) => ({ p: [Math.sin(t * 0.07) * 10, 28, Math.min(170, Math.max(125, S.maxZ + 70))], l: [Math.sin(t * 0.07) * 4, 36, -20], f: 0.9 }),
 };
 /** Vertical framing: share of the 16:9 width kept, and per-shot aim tweaks (world units). */
-const VERTICAL_WIDTH: Record<ShotName, number> = { wide: 0.6, sweep: 0.5, over: 0.6, close: 0.45, back: 0.6 };
-const VERTICAL_TILT: Record<ShotName, number> = { wide: 1.2, sweep: 2.6, over: -1, close: 0.7, back: -2 };
+const VERTICAL_WIDTH: Record<ShotName, number> = { wide: 0.6, sweep: 0.5, over: 0.6, close: 0.45, back: 0.6, far: 0.75 };
+const VERTICAL_TILT: Record<ShotName, number> = { wide: 1.2, sweep: 2.6, over: -1, close: 0.7, back: -2, far: 0 };
 export const SHOT_NAMES = Object.keys(SHOTS) as ShotName[];
 
 function pickTarget(): Bibo | null {
@@ -40,6 +43,7 @@ export function cutTo(n: ShotName, target?: Bibo): void {
 
 export function autoCut(bar: number): void {
   const pool: ShotName[] = S.lights ? ['wide', 'back', 'close', 'wide'] : ['wide', 'sweep', 'over', 'close', 'back', 'close'];
+  if (worldState.current === 'underwater') pool.push('far'); // show off the pirate ship now and then
   let n = pick(pool), g = 0;
   while ((n === S.shot || (n === 'close' && !crowd.length)) && g++ < 8) n = pick(pool);
   cutTo(n);

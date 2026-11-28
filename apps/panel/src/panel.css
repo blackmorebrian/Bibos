@@ -47,6 +47,7 @@ header h1 { flex: 1; }
 .g1 { grid-template-columns: 1fr; }
 .g5 { grid-template-columns: repeat(5, 1fr); }
 .g6 { grid-template-columns: repeat(6, 1fr); }
+.g7 { grid-template-columns: repeat(7, 1fr); }
 .g2 { grid-template-columns: repeat(2, 1fr); }
 .span3 { grid-column: span 3; }
 .span4 { grid-column: span 4; }
@@ -61,6 +62,7 @@ header h1 { flex: 1; }
 .custom input:not([type]) { flex: 2; min-width: 0; }
 @media (max-width: 640px) {
   .g6 { grid-template-columns: repeat(3, 1fr); }
+  .g7 { grid-template-columns: repeat(4, 1fr); }
   .g5 { grid-template-columns: repeat(4, 1fr); }
   .g4 { grid-template-columns: repeat(2, 1fr); }
   .g5 > .label { display: none; }

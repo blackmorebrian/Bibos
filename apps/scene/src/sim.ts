@@ -95,7 +95,7 @@ export const S = {
   maxZ: 20,
   K: 20,
 };
-export type ShotName = 'wide' | 'sweep' | 'over' | 'close' | 'back';
+export type ShotName = 'wide' | 'sweep' | 'over' | 'close' | 'back' | 'far';
 export const clock = new BeatClock();
 
 export interface Bibo {

@@ -300,6 +300,7 @@ export class World {
     for (const x of [-24, 24]) {
       g.add(rect(x - 0.7, 0, x + 0.7, FOH.y0, 46, basic('#1c1266')));
       g.add(rect(x - 8.35, 7.65, x + 8.35, 17.35, 45.85, basic(PAPER)));
+      g.add(rect(x - 8.35, 7.65, x + 8.35, 17.35, 45.92, basic('#1c1266'))); // dark back, seen from the extra-wide shot
       const scr = rect(x - 8, 8, x + 8, 17, 45.8, basic('#ffffff', screenTex));
       scr.rotation.y = Math.PI; // face the DJ's-view camera
       g.add(scr);

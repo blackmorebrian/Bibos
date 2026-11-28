@@ -77,7 +77,12 @@ function emit(k: EKind, list: [number, number, number][], now: number, dur: numb
 }
 
 /* ---------- triggers ---------- */
-export function fire(now: number, chase = false): void { emit('flame', FLAMES, now, 0.85, 200, chase ? 0.09 : 0); }
+/** Other things that go off with the flames (the pirate ship's cannons underwater). */
+export const fireHooks: ((now: number, chase: boolean) => void)[] = [];
+export function fire(now: number, chase = false): void {
+  emit('flame', FLAMES, now, 0.85, 200, chase ? 0.09 : 0);
+  for (const h of fireHooks) { try { h(now, chase); } catch { /* never let extras stop the flames */ } }
+}
 export function co2(now: number): void { emit('co2', GEYSERS, now, 0.9, 170); }
 export function sparks(now: number): void { emit('sparks', FOUNTAINS, now, 1.8, 240); }
 export function falls(now: number): void { emitters.push({ k: 'falls', x: 0, y: 33, z: -13.5, at: now, until: now + 3.5, rate: 520, acc: 0 }); }

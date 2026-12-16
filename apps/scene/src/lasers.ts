@@ -17,6 +17,7 @@ import { SpriteBatch, glowTexture } from './sprites';
 import { glows } from './bloom';
 import { hash } from './looks';
 import { ROOF, TOWER_X, FOH } from './rig';
+import { params } from './params';
 
 /* Every laser sits on structure (rig.ts): under the roof truss and on the side towers
    (stage), or under the front-of-house crossbar and on its towers (DJ's view). */
@@ -66,7 +67,7 @@ export interface LaserFrame { t: number; beat: number; bar: number; kick: number
 export class Lasers {
   readonly group = new THREE.Group();
   private B = new Beams(900, 32);
-  private dots = new SpriteBatch(glowTexture(), 64, 'add', 33);
+  private dots = new SpriteBatch(glowTexture(), 64, 'add', 33, params.crowd3d);
   private sky: THREE.Mesh;
   private skyU = {
     uTime: { value: 0 }, uA: { value: 0 }, uFar: { value: 30 },

@@ -19,6 +19,8 @@ export const TOWER_X = 45;
 // The 3D crowd test switch tucks the stage into a canyon, so the crowd-side rig comes in closer.
 export const FOH = params.crowd3d ? { x: 34.6, y0: 21.6, y1: 22.6, z: 30, towerX: 34 } : { x: 40.6, y0: 21.6, y1: 22.6, z: 46, towerX: 40 };
 /** Delay truss out in the crowd for the DJ's-view moving heads. */
+/** 3D crowd: the crowd-side screens sit higher, clear of the delay truss and the tents. */
+export const SCREEN_LIFT = params.crowd3d ? 3 : 0;
 export const DELAY = params.crowd3d ? { x: 33, y0: 7.4, y1: 8.2, z: 26 } : { x: 72, y0: 7.4, y1: 8.2, z: 100 };
 
 /** A blinder pod: two lamps side by side (or stacked, on the sides). */
@@ -32,8 +34,8 @@ export const BLINDERS_BACK: Pod[] = [
 ];
 /** Front of house: under the crossbar and up its towers. */
 export const BLINDERS_FRONT: Pod[] = [
-  ...[-32, -20, -8, 8, 20, 32].map((x) => ({ x, y: 21, z: 45.8, vertical: false })),
-  ...[9, 15].flatMap((y) => [-1, 1].map((s) => ({ x: s * FOH.towerX, y, z: 45.4, vertical: true }))),
+  ...[-32, -20, -8, 8, 20, 32].map((x) => ({ x, y: 21, z: FOH.z - 0.2, vertical: false })),
+  ...[9, 15].flatMap((y) => [-1, 1].map((s) => ({ x: s * FOH.towerX, y, z: FOH.z - 0.6, vertical: true }))),
 ];
 /** The two lamps in a pod. */
 export const podLamps = (p: Pod): number[][] =>

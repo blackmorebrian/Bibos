@@ -2,6 +2,7 @@
  * Beam renderer shared by the moving heads (lights.ts) and the lasers (lasers.ts).
  */
 import * as THREE from 'three';
+import { params } from './params';
 
 const MAX_BEAMS = 220;
 const STRIDE = 16;
@@ -74,7 +75,8 @@ export class Beams {
     ['iS', 'iE', 'iC', 'iF'].forEach((n, i) => geo.setAttribute(n, new THREE.InterleavedBufferAttribute(this.buf, 4, i * 4)));
     this.mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({
       uniforms: { uTime: this.uTime },
-      vertexShader: vs, fragmentShader: fs, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
+      // 3D crowd: beams go behind solid things (screens, tents, rock) instead of showing through them.
+      vertexShader: vs, fragmentShader: fs, transparent: true, depthTest: params.crowd3d, depthWrite: false, side: THREE.DoubleSide,
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation,
     }));
     this.mesh.frustumCulled = false;

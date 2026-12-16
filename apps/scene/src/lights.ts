@@ -12,6 +12,7 @@ import { SpriteBatch, glowTexture, rgb } from './sprites';
 import { glows } from './bloom';
 import { aim, chaseLevel, strobeLevel } from './looks';
 import { Beams } from './beams';
+import { params } from './params';
 import { Lasers } from './lasers';
 import { ROOF, DELAY, HEAD_Y, BLINDERS_BACK, BLINDERS_FRONT, podLamps } from './rig';
 
@@ -24,7 +25,7 @@ export class Lights {
   private lastT = 0;
   private lasers = new Lasers();
   constructor() {
-    this.glows = new SpriteBatch(glowTexture(), 420, 'add', 21);
+    this.glows = new SpriteBatch(glowTexture(), 420, 'add', 21, params.crowd3d);
     this.group.add(this.beams.mesh, this.glows.mesh, this.lasers.group);
     glows(this.beams.mesh, this.glows.mesh);
   }
@@ -82,7 +83,7 @@ export class Lights {
       // On the roof truss (stage), or under the delay truss out in the crowd (DJ's view; its
       // lower heads are the roof rig behind the DJ, so their beams come from over the camera).
       const o = back ? (up ? [s * 36, HEAD_Y.roofUp, ROOF.z] : [s * 34, HEAD_Y.roofDown, ROOF.z])
-        : up ? [s * 70, HEAD_Y.delay, DELAY.z - 0.2] : [s * 34, HEAD_Y.roofDown, ROOF.z];
+        : up ? [s * (DELAY.x - 2), HEAD_Y.delay, DELAY.z - 0.2] : [s * 34, HEAD_Y.roofDown, ROOF.z];
       let g: number[], pool = false;
       if (back) {
         // Seen from the crowd: the upper heads fan out over the audience toward the camera (low tilt)

@@ -4,7 +4,7 @@
  * values used as-is (color management is off in main.ts).
  */
 import * as THREE from 'three';
-import { ROOF, TOWER_X, FOH, DELAY, BLINDERS_BACK, BLINDERS_FRONT, podLamps, type Pod } from './rig';
+import { ROOF, TOWER_X, FOH, DELAY, SCREEN_LIFT, BLINDERS_BACK, BLINDERS_FRONT, podLamps, type Pod } from './rig';
 import { mulberry } from '@bibos/shared';
 import { S, activeLook, activeChase, reduceMotion, isStrobe, isBlackout } from './sim';
 import { canvasTexture } from './sprites';
@@ -299,12 +299,12 @@ export class World {
     for (const p of BLINDERS_FRONT) g.add(podHousing(p, false));
     // Delay truss far out in the crowd: the DJ's-view moving heads hang under it.
     g.add(truss(-DELAY.x, DELAY.y0, DELAY.x, DELAY.y1, DELAY.z + 0.3));
-    for (const x of [-DELAY.x, -36, 0, 36, DELAY.x]) g.add(truss(x - 0.4, 0, x + 0.4, DELAY.y0, DELAY.z + 0.3));
+    for (const x of params.crowd3d ? [-DELAY.x, -21, 21, DELAY.x] : [-DELAY.x, -36, 0, 36, DELAY.x]) g.add(truss(x - 0.4, 0, x + 0.4, DELAY.y0, DELAY.z + 0.3));
     for (const x of [-24, 24]) {
       g.add(rect(x - 0.7, 0, x + 0.7, FOH.y0, FOH.z, basic('#1c1266')));
-      g.add(rect(x - 8.35, 7.65, x + 8.35, 17.35, FOH.z - 0.15, basic(PAPER)));
-      g.add(rect(x - 8.35, 7.65, x + 8.35, 17.35, FOH.z - 0.08, basic('#1c1266'))); // dark back, seen from the extra-wide shot
-      const scr = rect(x - 8, 8, x + 8, 17, FOH.z - 0.2, basic('#ffffff', screenTex));
+      g.add(rect(x - 8.35, 7.65 + SCREEN_LIFT, x + 8.35, 17.35 + SCREEN_LIFT, FOH.z - 0.15, basic(PAPER)));
+      g.add(rect(x - 8.35, 7.65 + SCREEN_LIFT, x + 8.35, 17.35 + SCREEN_LIFT, FOH.z - 0.08, basic('#1c1266'))); // dark back, seen from the extra-wide shot
+      const scr = rect(x - 8, 8 + SCREEN_LIFT, x + 8, 17 + SCREEN_LIFT, FOH.z - 0.2, basic('#ffffff', screenTex));
       scr.rotation.y = Math.PI; // face the DJ's-view camera
       g.add(scr);
       brightScreens.push(brightCopy(scr));

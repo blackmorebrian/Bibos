@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { glows } from './bloom';
 import { fireHooks } from './pyro';
+import { LightWhale } from './lightwhale';
 
 const mat = (color: string, opts: Partial<THREE.MeshBasicMaterialParameters> = {}) =>
   new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, fog: false, ...opts });
@@ -250,6 +251,7 @@ export class UnderwaterProps {
   private kelp: Kelp[] = [];
   private jellies: Jelly[] = [];
   private whale!: THREE.Group;
+  private lightWhale = new LightWhale();
   private bubbles!: THREE.Points;
   private bubbleV: Float32Array;
   private tintU = { uRes: { value: new THREE.Vector2(1920, 1080) }, uTime: { value: 0 } };
@@ -351,6 +353,7 @@ export class UnderwaterProps {
     whale.position.set(0, 72, 420);
     g.add(whale);
     this.whale = whale;
+    g.add(this.lightWhale.group);
 
     // Bubbles rising everywhere.
     const N = 240;
@@ -426,6 +429,7 @@ export class UnderwaterProps {
       j.g.position.set(j.home.x + Math.sin(t * 0.2 + j.phase) * 3, j.home.y + Math.sin(t * 0.5 + j.phase) * 2.5, j.home.z);
       j.g.scale.set(1 + pulse * 0.12, 1 - pulse * 0.1, 1);
     }
+    this.lightWhale.update(t);
     // Whale: one slow pass across every ~90 seconds.
     const w = ((t / 90) % 1) * 2 - 1;
     this.whale.position.x = -w * 260;

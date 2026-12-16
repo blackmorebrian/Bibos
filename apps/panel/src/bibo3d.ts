@@ -13,7 +13,7 @@ import { HEAD_ART, HAT_ART, EXTRA_ART, bodyArt, shadowArt, PAPER, INK } from '@b
 type Head = 'dog' | 'cat' | 'frog';
 type Hat = 'none' | 'bucket' | 'party' | 'crown';
 type Extra = 'none' | 'shades' | 'kandi';
-type Move = 'groove' | 'dance' | 'jump' | 'hands' | 'clap';
+type Move = 'groove' | 'dance' | 'jump' | 'hands' | 'clap' | 'lighter' | 'phone' | 'flag' | 'jetpack';
 const look = { head: 'dog' as Head, hat: 'bucket' as Hat, extra: 'none' as Extra, body: 1, shirt: 2, pattern: 1, edge: true, lights: true };
 let move: Move = 'groove', moveAt = 0;
 
@@ -84,6 +84,8 @@ function part(geo: THREE.BufferGeometry, mat: THREE.Material, parent: THREE.Obje
 const root = new THREE.Group(); scene.add(root);
 const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.5, 32), new THREE.MeshBasicMaterial({ color: '#0a0632', transparent: true, opacity: 0.35 }));
 shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.005; scene.add(shadow);
+let props: Record<'lighter' | 'phone' | 'flag' | 'jetpack', THREE.Group> = { lighter: new THREE.Group(), phone: new THREE.Group(), flag: new THREE.Group(), jetpack: new THREE.Group() };
+let flames: THREE.Mesh[] = [], flagCloth: THREE.Mesh | null = null, lighterGlow: THREE.PointLight | null = null;
 let body = new THREE.Group(), head = new THREE.Group(), armL = new THREE.Group(), armR = new THREE.Group(), legL = new THREE.Group(), legR = new THREE.Group();
 
 function shirtTexture(): THREE.Texture {
@@ -186,7 +188,58 @@ function build(): void {
     for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; part(new THREE.ConeGeometry(0.07, 0.2, 8), toon('#ffc21a'), crown, [Math.sin(a) * 0.31, 0.17, Math.cos(a) * 0.31], [1, 1, 1], [0, 0, 0], false); }
     part(S(0.055), toon('#ff3d81'), crown, [0, 0.01, 0.33], [1, 1, 0.6], [0, 0, 0], false);
   }
+  buildProps(skin, shirt);
   drawFlat();
+}
+
+/** Things they hold (lighter, phone, flag) follow the right hand; the jetpack sits on the back. */
+function buildProps(skin: THREE.Material, shirt: string): void {
+  flames = [];
+  const fire = (c: string) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const flame = (parent: THREE.Object3D, pos: [number, number, number], size: number, down = false) => {
+    const g = new THREE.Group(); g.position.set(...pos); if (down) g.rotation.x = Math.PI; parent.add(g);
+    const outer = part(new THREE.ConeGeometry(size, size * 3.2, 16), fire('#ff7a2f'), g, [0, size * 1.4, 0], [1, 1, 1], [0, 0, 0], false);
+    part(S(size), fire('#ff7a2f'), g, [0, 0, 0], [1, 1, 1], [0, 0, 0], false);
+    part(new THREE.ConeGeometry(size * 0.55, size * 2, 16), fire('#ffe27a'), g, [0, size * 0.9, 0], [1, 1, 1], [0, 0, 0], false);
+    flames.push(outer.parent as THREE.Mesh);
+  };
+
+  // Lighter: little red lighter, flickering flame, warm glow on their face
+  const L = props.lighter = new THREE.Group(); body.add(L);
+  part(new RoundedBoxGeometry(0.08, 0.15, 0.045, 3, 0.015), toon('#ef4545'), L, [0, 0.02, 0]);
+  part(new THREE.BoxGeometry(0.075, 0.04, 0.04), toon('#c9c9d6'), L, [0, 0.11, 0], [1, 1, 1], [0, 0, 0], false);
+  flame(L, [0, 0.16, 0], 0.035);
+  lighterGlow = new THREE.PointLight('#ffb35a', 2.5, 2.2, 1.5); lighterGlow.position.set(0, 0.25, 0.05); L.add(lighterGlow);
+
+  // Phone: filming the stage, flash on, screen facing them
+  const P = props.phone = new THREE.Group(); body.add(P);
+  part(new RoundedBoxGeometry(0.17, 0.3, 0.03, 3, 0.025), toon('#1c1640'), P, [0, 0.1, 0]);
+  part(new THREE.PlaneGeometry(0.14, 0.26), new THREE.MeshBasicMaterial({ color: '#8fe1ff', toneMapped: false }), P, [0, 0.1, -0.017], [1, 1, 1], [0, Math.PI, 0], false);
+  part(S(0.028), toon('#3a3466'), P, [-0.045, 0.2, 0.018], [1, 1, 0.4], [0, 0, 0], false);
+  part(S(0.02), new THREE.MeshBasicMaterial({ color: '#fffbe0', toneMapped: false }), P, [0.0, 0.2, 0.02], [1, 1, 0.4], [0, 0, 0], false);
+
+  // Flag: pole in hand, cloth in their body color with a badge in their shirt color
+  const F = props.flag = new THREE.Group(); body.add(F);
+  part(new THREE.CylinderGeometry(0.022, 0.022, 1.9, 10), toon('#e6e4ff'), F, [0, 0.75, 0]);
+  part(S(0.045), toon('#ffc21a'), F, [0, 1.71, 0]);
+  const fc = document.createElement('canvas'); fc.width = 128; fc.height = 80;
+  { const g = fc.getContext('2d')!; g.fillStyle = BODY_COLORS[look.body]; g.fillRect(0, 0, 128, 80);
+    g.fillStyle = PAPER; g.beginPath(); g.arc(64, 40, 24, 0, Math.PI * 2); g.fill();
+    g.fillStyle = shirt; g.beginPath(); g.arc(64, 40, 17, 0, Math.PI * 2); g.fill(); }
+  const ft = new THREE.CanvasTexture(fc); ft.colorSpace = THREE.SRGBColorSpace;
+  const clothGeo = new THREE.PlaneGeometry(0.95, 0.6, 16, 6); clothGeo.translate(0.475, 0, 0);
+  flagCloth = part(clothGeo, new THREE.MeshToonMaterial({ map: ft, gradientMap: ramp, side: THREE.DoubleSide }), F, [0.02, 1.35, 0], [1, 1, 1], [0, 0, 0], false);
+  flagCloth.userData.base = Float32Array.from(clothGeo.attributes.position.array);
+
+  // Jetpack (subscriber perk): twin tanks on the back, flames out the bottom
+  const J = props.jetpack = new THREE.Group(); J.position.set(0, 0.32, -0.3); body.add(J);
+  for (const s of [-1, 1]) {
+    part(new THREE.CapsuleGeometry(0.1, 0.32, 6, 16), toon('#c9c9d6'), J, [s * 0.13, 0, 0]);
+    part(new THREE.CylinderGeometry(0.07, 0.09, 0.08, 16), toon('#4a4a63'), J, [s * 0.13, -0.27, 0], [1, 1, 1], [0, 0, 0], false);
+    part(new THREE.CylinderGeometry(0.105, 0.105, 0.05, 16), toon('#ff3d81'), J, [s * 0.13, 0.08, 0], [1, 1, 1], [0, 0, 0], false);
+    flame(J, [s * 0.13, -0.33, 0], 0.095, true);
+  }
+  void skin;
 }
 
 /* ---------- moves, to a 124 bpm beat ---------- */
@@ -214,9 +267,15 @@ function animate(t: number): void {
     aL = 2.45 + Math.sin(t * 7) * 0.15; aR = -2.45 + Math.sin(t * 7 + 1) * 0.15;
     lean = Math.sin(b * Math.PI) * 0.06;
   } else if (move === 'clap') {
-    const k = Math.abs(Math.sin(b * Math.PI));
-    aL = 0.5; aR = -0.5; fL = -1.2 - k * 0.2; fR = -1.2 - k * 0.2;
-    y = k * 0.04;
+    y = Math.abs(Math.sin(b * Math.PI)) * 0.04;
+  } else if (move === 'lighter' || move === 'phone') {
+    // Slow side-to-side sway, like a crowd during a breakdown
+    lean = Math.sin(b * Math.PI * 0.25) * 0.1; y = Math.abs(Math.sin(b * Math.PI)) * 0.03;
+  } else if (move === 'flag') {
+    lean = Math.sin(b * Math.PI * 0.5) * 0.08; y = Math.abs(Math.sin(b * Math.PI)) * 0.05;
+  } else if (move === 'jetpack') {
+    y = 0.6 + Math.sin(t * 1.8) * 0.15; lean = Math.sin(t * 1.3) * 0.12; turn = Math.sin(t * 0.7) * 0.3;
+    aL = 1.25 + Math.sin(t * 3) * 0.1; aR = -1.25 - Math.sin(t * 3) * 0.1;
   }
   void age;
   root.position.y = y;
@@ -232,6 +291,29 @@ function animate(t: number): void {
       clapDir.set(s * (-0.02 + gap * 0.25) - arm.position.x, 0.66 - arm.position.y, 0.38).normalize();
       arm.quaternion.setFromUnitVectors(DOWN, clapDir);
     }
+  }
+  // Holding something up in the right hand
+  const hold = move === 'lighter' || move === 'phone' || move === 'flag';
+  if (move === 'lighter') armR.quaternion.setFromUnitVectors(DOWN, clapDir.set(0.25, 1, 0.3).normalize());
+  if (move === 'phone') armR.quaternion.setFromUnitVectors(DOWN, clapDir.set(0.15, 0.75, 0.75).normalize());
+  if (move === 'flag') armR.quaternion.setFromUnitVectors(DOWN, clapDir.set(0.35 + Math.sin(b * Math.PI * 0.5) * 0.25, 1, 0.1).normalize());
+  for (const [k, g] of Object.entries(props)) g.visible = k === move;
+  if (hold) {
+    const g = props[move as 'lighter' | 'phone' | 'flag'];
+    g.position.set(0, -0.42, 0).applyQuaternion(armR.quaternion).add(armR.position);
+    if (move === 'phone') g.position.z += 0.08;
+    g.rotation.set(0, 0, move === 'flag' ? -Math.sin(b * Math.PI * 0.5) * 0.35 : -lean * 0.5);
+  }
+  for (const f of flames) f.scale.set(1, 0.8 + Math.random() * 0.45, 1);
+  if (lighterGlow) lighterGlow.intensity = 2 + Math.random() * 1;
+  if (flagCloth && move === 'flag') { // ripple the cloth
+    const pos = flagCloth.geometry.attributes.position as THREE.BufferAttribute, base = flagCloth.userData.base as Float32Array;
+    for (let i = 0; i < pos.count; i++) {
+      const x = base[i * 3];
+      pos.setZ(i, Math.sin(x * 7 - t * 8) * 0.07 * x);
+      pos.setY(i, base[i * 3 + 1] - x * x * 0.08);
+    }
+    pos.needsUpdate = true; flagCloth.geometry.computeVertexNormals();
   }
   legL.rotation.x = move === 'dance' ? Math.max(0, legLift) * -0.6 : 0;
   legR.rotation.x = move === 'dance' ? Math.max(0, -legLift) * -0.6 : 0;
@@ -282,7 +364,7 @@ function buttons<T>(id: string, items: readonly T[], label: (v: T, i: number) =>
   render();
 }
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
-buttons('moves', ['groove', 'dance', 'jump', 'hands', 'clap'] as Move[], cap, (v) => v === move, (v) => { move = v; moveAt = clock.getElapsedTime(); });
+buttons('moves', ['groove', 'dance', 'jump', 'hands', 'clap', 'lighter', 'phone', 'flag', 'jetpack'] as Move[], cap, (v) => v === move, (v) => { move = v; moveAt = clock.getElapsedTime(); });
 buttons('heads', ['dog', 'cat', 'frog'] as Head[], cap, (v) => v === look.head, (v) => { look.head = v; build(); });
 buttons('hats', ['none', 'bucket', 'party', 'crown'] as Hat[], cap, (v) => v === look.hat, (v) => { look.hat = v; build(); });
 buttons('extras', ['none', 'shades', 'kandi'] as Extra[], cap, (v) => v === look.extra, (v) => { look.extra = v; build(); });

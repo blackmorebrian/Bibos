@@ -19,7 +19,9 @@ const SHOTS: Record<ShotName, (t: number) => Shot> = {
   close: (t) => { const a = S.target || crowd[0] || { x: 0, z: 4 }; return { p: [a.x + Math.sin(t * 0.35) * 0.7, 2.05, a.z - 3.7], l: [a.x, 1.55, a.z], f: 0.92 }; },
   back: (t) => ({ p: [Math.sin(t * 0.11) * 6, 8, S.maxZ + 12], l: [Math.sin(t * 0.11) * 2, 13, -17], f: 0.72 }),
   // Extra wide: far back past the crowd and up high, the whole stage (and the pirate ship's masts) in view.
-  far: (t) => ({ p: [Math.sin(t * 0.07) * 10, 28, Math.min(170, Math.max(125, S.maxZ + 70))], l: [Math.sin(t * 0.07) * 4, 36, -20], f: 0.9 }),
+  far: (t) => params.crowd3d && worldState.current === 'festival'
+    ? { p: [Math.sin(t * 0.07) * 4, 19, 34], l: [Math.sin(t * 0.07) * 3, 8, -6], f: 0.62 } // stays inside the canyon
+    : { p: [Math.sin(t * 0.07) * 10, 28, Math.min(170, Math.max(125, S.maxZ + 70))], l: [Math.sin(t * 0.07) * 4, 36, -20], f: 0.9 },
 };
 /** Vertical framing: share of the 16:9 width kept, and per-shot aim tweaks (world units). */
 const VERTICAL_WIDTH: Record<ShotName, number> = { wide: 0.6, sweep: 0.5, over: 0.6, close: 0.45, back: 0.6, far: 0.75 };

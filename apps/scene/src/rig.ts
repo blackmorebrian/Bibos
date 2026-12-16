@@ -10,14 +10,16 @@
  *   - a crossbar on top of the two side-screen poles at z 46, with outer towers at x +/-40
  *   - a low delay truss far out in the crowd at z 100
  */
+import { params } from './params';
 
 /** Stage roof truss and side towers. */
 export const ROOF = { x: 45.6, y0: 33.2, y1: 34, z: -15 };
 export const TOWER_X = 45;
 /** Front-of-house crossbar (on the poles) and its outer towers. */
-export const FOH = { x: 40.6, y0: 21.6, y1: 22.6, z: 46, towerX: 40 };
+// The 3D crowd test switch tucks the stage into a canyon, so the crowd-side rig comes in closer.
+export const FOH = params.crowd3d ? { x: 34.6, y0: 21.6, y1: 22.6, z: 30, towerX: 34 } : { x: 40.6, y0: 21.6, y1: 22.6, z: 46, towerX: 40 };
 /** Delay truss out in the crowd for the DJ's-view moving heads. */
-export const DELAY = { x: 72, y0: 7.4, y1: 8.2, z: 100 };
+export const DELAY = params.crowd3d ? { x: 33, y0: 7.4, y1: 8.2, z: 26 } : { x: 72, y0: 7.4, y1: 8.2, z: 100 };
 
 /** A blinder pod: two lamps side by side (or stacked, on the sides). */
 export interface Pod { x: number; y: number; z: number; vertical: boolean }

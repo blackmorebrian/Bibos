@@ -13,6 +13,9 @@ import { IMAGES, textColumns } from './screens';
 import { glows } from './bloom';
 import { chaseLevel, strobeLevel } from './looks';
 import { SpaceProps, type WorldName } from './worlds';
+
+/** Festival ground: dusty canyon floor with the 3D crowd test switch, the usual deep blue otherwise. */
+const FLOOR = params.crowd3d ? '#3a2060' : '#241577';
 import { UnderwaterProps } from './underwater';
 
 export const PALS = [['#ff3d81', '#19d3c5'], ['#ffc21a', '#7c5cff'], ['#19d3c5', '#ff7a2f'], ['#ff4fd8', '#ffe066']];
@@ -266,7 +269,7 @@ export class World {
   private chatScreens: THREE.Mesh[] = [];
   /** Festival scenery that leaves when the crowd goes to another world (mountains, ferris wheel, flags). */
   private festivalOnly: THREE.Object3D[] = [];
-  private groundMat = basic('#241577');
+  private groundMat = basic(FLOOR);
   private space = new SpaceProps();
   private sea = new UnderwaterProps();
   private lipMat = basic('#ff3d81');
@@ -298,10 +301,10 @@ export class World {
     g.add(truss(-DELAY.x, DELAY.y0, DELAY.x, DELAY.y1, DELAY.z + 0.3));
     for (const x of [-DELAY.x, -36, 0, 36, DELAY.x]) g.add(truss(x - 0.4, 0, x + 0.4, DELAY.y0, DELAY.z + 0.3));
     for (const x of [-24, 24]) {
-      g.add(rect(x - 0.7, 0, x + 0.7, FOH.y0, 46, basic('#1c1266')));
-      g.add(rect(x - 8.35, 7.65, x + 8.35, 17.35, 45.85, basic(PAPER)));
-      g.add(rect(x - 8.35, 7.65, x + 8.35, 17.35, 45.92, basic('#1c1266'))); // dark back, seen from the extra-wide shot
-      const scr = rect(x - 8, 8, x + 8, 17, 45.8, basic('#ffffff', screenTex));
+      g.add(rect(x - 0.7, 0, x + 0.7, FOH.y0, FOH.z, basic('#1c1266')));
+      g.add(rect(x - 8.35, 7.65, x + 8.35, 17.35, FOH.z - 0.15, basic(PAPER)));
+      g.add(rect(x - 8.35, 7.65, x + 8.35, 17.35, FOH.z - 0.08, basic('#1c1266'))); // dark back, seen from the extra-wide shot
+      const scr = rect(x - 8, 8, x + 8, 17, FOH.z - 0.2, basic('#ffffff', screenTex));
       scr.rotation.y = Math.PI; // face the DJ's-view camera
       g.add(scr);
       brightScreens.push(brightCopy(scr));
@@ -459,7 +462,7 @@ export class World {
     this.space.group.visible = space;
     this.sea.group.visible = sea;
     this.sky.uniforms.uWorld.value = space ? 1 : sea ? 2 : 0;
-    this.groundMat.color.set(space ? '#3d3474' : sea ? '#2f6f7a' : '#241577');
+    this.groundMat.color.set(space ? '#3d3474' : sea ? '#2f6f7a' : FLOOR);
     this.seaUniforms.uHaze.value.set(space ? '#2c2560' : sea ? '#14506e' : '#2b1387');
     // Underwater, the stage deck is the ship's timber.
     this.lipMat.color.set(sea ? '#6b4433' : '#ff3d81');

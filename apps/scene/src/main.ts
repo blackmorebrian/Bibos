@@ -10,6 +10,7 @@ import { isBlackout, S, clock, crowd, crowdVersion, setCrowd, live, pyro, simTic
 import { Crowd } from './crowd';
 import { Crowd3D } from './crowd3d';
 import { Pit } from './pit';
+import { Canyon } from './canyon';
 import { World } from './world';
 import { Lights } from './lights';
 import { Fx } from './fx';
@@ -80,6 +81,8 @@ scene.add(world.group, crowdR.mesh, crowdR.glowMesh, lights.group, fx.group);
 // Test switch (?crowd3d=1): 3D Bibos in a fenced pit instead of the flat paper crowd.
 const crowd3d = params.crowd3d ? new Crowd3D() : null;
 const pit = params.crowd3d ? new Pit() : null;
+const canyon = params.crowd3d ? new Canyon() : null;
+if (canyon) scene.add(canyon.group);
 if (crowd3d && pit) { scene.add(crowd3d.group, pit.group); crowdR.mesh.visible = crowdR.glowMesh.visible = false; }
 const worlds = new Worlds();
 worlds.onSwap = (w) => world.setWorld(w);
@@ -182,6 +185,7 @@ function frame(): void {
   if (crowd3d && pit) {
     try { crowd3d.update(camera, t, beat); } catch (e) { console.warn('3d crowd', e); }
     pit.group.visible = worldState.current === 'festival' && worldState.target === 'festival';
+    if (canyon) canyon.group.visible = pit.group.visible;
     pit.update(dt, t);
   } else crowdR.update(camera, t, beat);
   const W = renderer.domElement.width, H = renderer.domElement.height;

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Bibos · 3D test</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Figtree:wght@600;800&display=swap" rel="stylesheet" />
+  <style>
+    html, body { margin: 0; height: 100%; background: #140a4f; color: #fffdf6; font: 600 15px Figtree, system-ui, sans-serif; overflow: hidden; }
+    #stage { position: fixed; inset: 0; }
+    h1 { font: 400 24px "Bowlby One", Impact, sans-serif; margin: 0 0 4px; letter-spacing: .5px; }
+    .side { position: fixed; top: 16px; bottom: 16px; width: 250px; padding: 16px; box-sizing: border-box; background: rgba(20, 10, 79, .82); border-radius: 14px; overflow-y: auto; }
+    #ui { right: 16px; }
+    #cmp { left: 16px; width: 230px; bottom: auto; }
+    .sub { opacity: .7; font-size: 13px; margin-bottom: 12px; }
+    .grp { margin: 12px 0 4px; font: 400 13px "Bowlby One", Impact, sans-serif; opacity: .85; }
+    .row { display: flex; flex-wrap: wrap; gap: 6px; }
+    button { font: 800 13px Figtree, system-ui, sans-serif; border: 0; border-radius: 8px; padding: 7px 10px; background: #2e2380; color: #fffdf6; cursor: pointer; }
+    button.on { background: #ff3d81; }
+    button.sw { width: 26px; height: 26px; padding: 0; border: 3px solid transparent; }
+    button.sw.on { border-color: #fffdf6; }
+    canvas#flat { width: 198px; height: 260px; display: block; }
+    .hint { font-size: 12px; opacity: .6; margin-top: 14px; }
+    @media (max-width: 760px) {
+      #cmp { display: none; }
+      #ui { top: auto; left: 10px; right: 10px; width: auto; height: 42vh; bottom: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="stage"></div>
+  <div id="cmp" class="side">
+    <h1>NOW</h1>
+    <div class="sub">Today's flat Bibo, same look</div>
+    <canvas id="flat" width="396" height="520"></canvas>
+  </div>
+  <div id="ui" class="side">
+    <h1>3D BIBO</h1>
+    <div class="sub">Test only. Not on the stream. Drag to spin, scroll to zoom.</div>
+    <div class="grp">MOVE</div><div class="row" id="moves"></div>
+    <div class="grp">HEAD</div><div class="row" id="heads"></div>
+    <div class="grp">HAT</div><div class="row" id="hats"></div>
+    <div class="grp">EXTRA</div><div class="row" id="extras"></div>
+    <div class="grp">BODY COLOR</div><div class="row" id="bodies"></div>
+    <div class="grp">SHIRT</div><div class="row" id="shirts"></div>
+    <div class="grp">PATTERN</div><div class="row" id="patterns"></div>
+    <div class="grp">LOOK</div><div class="row" id="looks"></div>
+    <div class="hint">Everything here is built in code, no Blender.</div>
+  </div>
+  <script type="module" src="./src/bibo3d.ts"></script>
+</body>
+</html>

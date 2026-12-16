@@ -23,6 +23,10 @@ export const FOH = params.crowd3d ? { x: 34.6, y0: 21.6, y1: 22.6, z: 30, towerX
 export const SCREEN_LIFT = params.crowd3d ? 3 : 0;
 export const DELAY = params.crowd3d ? { x: 33, y0: 7.4, y1: 8.2, z: 26 } : { x: 72, y0: 7.4, y1: 8.2, z: 100 };
 
+/** Whether the crowd-side rig (FOH and delay trusses, side screens) is standing. With the 3D crowd it's
+    festival-only; elsewhere the DJ's-view lights and lasers fire from the stage roof behind the camera. */
+export const rigState = { front: true };
+
 /** A blinder pod: two lamps side by side (or stacked, on the sides). */
 export interface Pod { x: number; y: number; z: number; vertical: boolean }
 

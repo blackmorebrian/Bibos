@@ -7,6 +7,8 @@ import { BODY_COLORS, SHIRT_COLORS, HEADS, HATS, EXTRAS, HEAD_TOP, WHITE_SHIRT }
 import { HEAD_ART, HAT_ART, EXTRA_ART, bodyArt } from '@bibos/bibo-art';
 import { S, crowd, reduceMotion, type Bibo } from './sim';
 import { worldState, TRIP } from './worlds';
+import { params } from './params';
+import { portrait3d } from './crowd3d';
 
 const COUNT = 6;
 const SIZE = 160; // portrait canvas size in px
@@ -57,7 +59,7 @@ function pick(): Victim[] {
   const shuffle = <T,>(l: T[]) => { for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
   const chosen = [...shuffle(viewers), ...shuffle(npcs)].slice(0, COUNT);
   return chosen.map((a, i) => ({
-    name: a.name, img: portrait(a),
+    name: a.name, img: (params.crowd3d && portrait3d(a, SIZE)) || portrait(a),
     a0: (i / chosen.length) * Math.PI * 2 + Math.random() * 0.6,
     r0: 0.62 + Math.random() * 0.2,
     start: 0.06 + i * 0.025 + Math.random() * 0.02,

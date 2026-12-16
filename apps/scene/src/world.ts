@@ -4,7 +4,7 @@
  * values used as-is (color management is off in main.ts).
  */
 import * as THREE from 'three';
-import { ROOF, TOWER_X, FOH, DELAY, SCREEN_LIFT, BLINDERS_BACK, BLINDERS_FRONT, podLamps, type Pod } from './rig';
+import { rigState, ROOF, TOWER_X, FOH, DELAY, SCREEN_LIFT, BLINDERS_BACK, BLINDERS_FRONT, podLamps, type Pod } from './rig';
 import { mulberry } from '@bibos/shared';
 import { S, activeLook, activeChase, reduceMotion, isStrobe, isBlackout } from './sim';
 import { canvasTexture } from './sprites';
@@ -269,6 +269,9 @@ export class World {
   private chatScreens: THREE.Mesh[] = [];
   /** Festival scenery that leaves when the crowd goes to another world (mountains, ferris wheel, flags). */
   private festivalOnly: THREE.Object3D[] = [];
+  /** Crowd-side rig: FOH and delay trusses, blinder housings, side screens (see rigState). */
+  readonly frontRig = new THREE.Group();
+  private ground!: THREE.Mesh;
   private groundMat = basic(FLOOR);
   private space = new SpaceProps();
   private sea = new UnderwaterProps();
@@ -285,6 +288,7 @@ export class World {
     ground.position.set(0, 0, 185);
     ground.renderOrder = -90;
     g.add(ground);
+    this.ground = ground;
 
     // Far side (seen from the DJ's view)
     const farHills = shape([[-400, 0], [-300, 34], [-210, 16], [-130, 44], [-60, 20], [20, 38], [110, 18], [210, 46], [310, 20], [400, 0]], 320, basic('#2b1387'));
@@ -294,19 +298,21 @@ export class World {
     this.buildFerris();
     this.buildFlags();
     // Front of house: the side-screen poles carry a truss crossbar, with towers at each end.
-    g.add(truss(-FOH.x, FOH.y0, FOH.x, FOH.y1, FOH.z + 0.1));
-    for (const s of [-1, 1]) g.add(truss(s * FOH.towerX - 0.5, 0, s * FOH.towerX + 0.5, FOH.y0, FOH.z + 0.1));
-    for (const p of BLINDERS_FRONT) g.add(podHousing(p, false));
+    const fr = this.frontRig;
+    g.add(fr);
+    fr.add(truss(-FOH.x, FOH.y0, FOH.x, FOH.y1, FOH.z + 0.1));
+    for (const s of [-1, 1]) fr.add(truss(s * FOH.towerX - 0.5, 0, s * FOH.towerX + 0.5, FOH.y0, FOH.z + 0.1));
+    for (const p of BLINDERS_FRONT) fr.add(podHousing(p, false));
     // Delay truss far out in the crowd: the DJ's-view moving heads hang under it.
-    g.add(truss(-DELAY.x, DELAY.y0, DELAY.x, DELAY.y1, DELAY.z + 0.3));
-    for (const x of params.crowd3d ? [-DELAY.x, -21, 21, DELAY.x] : [-DELAY.x, -36, 0, 36, DELAY.x]) g.add(truss(x - 0.4, 0, x + 0.4, DELAY.y0, DELAY.z + 0.3));
+    fr.add(truss(-DELAY.x, DELAY.y0, DELAY.x, DELAY.y1, DELAY.z + 0.3));
+    for (const x of params.crowd3d ? [-DELAY.x, -21, 21, DELAY.x] : [-DELAY.x, -36, 0, 36, DELAY.x]) fr.add(truss(x - 0.4, 0, x + 0.4, DELAY.y0, DELAY.z + 0.3));
     for (const x of [-24, 24]) {
-      g.add(rect(x - 0.7, 0, x + 0.7, FOH.y0, FOH.z, basic('#1c1266')));
-      g.add(rect(x - 8.35, 7.65 + SCREEN_LIFT, x + 8.35, 17.35 + SCREEN_LIFT, FOH.z - 0.15, basic(PAPER)));
-      g.add(rect(x - 8.35, 7.65 + SCREEN_LIFT, x + 8.35, 17.35 + SCREEN_LIFT, FOH.z - 0.08, basic('#1c1266'))); // dark back, seen from the extra-wide shot
+      fr.add(rect(x - 0.7, 0, x + 0.7, FOH.y0, FOH.z, basic('#1c1266')));
+      fr.add(rect(x - 8.35, 7.65 + SCREEN_LIFT, x + 8.35, 17.35 + SCREEN_LIFT, FOH.z - 0.15, basic(PAPER)));
+      fr.add(rect(x - 8.35, 7.65 + SCREEN_LIFT, x + 8.35, 17.35 + SCREEN_LIFT, FOH.z - 0.08, basic('#1c1266'))); // dark back, seen from the extra-wide shot
       const scr = rect(x - 8, 8 + SCREEN_LIFT, x + 8, 17 + SCREEN_LIFT, FOH.z - 0.2, basic('#ffffff', screenTex));
       scr.rotation.y = Math.PI; // face the DJ's-view camera
-      g.add(scr);
+      fr.add(scr);
       brightScreens.push(brightCopy(scr));
     }
 
@@ -459,6 +465,11 @@ export class World {
   setWorld(w: WorldName): void {
     const space = w === 'space', sea = w === 'underwater';
     for (const o of this.festivalOnly) o.visible = w === 'festival';
+    // 3D crowd: the crowd-side rig is part of the canyon festival; in other worlds it would stand on nothing and block the stage.
+    rigState.front = !params.crowd3d || w === 'festival';
+    this.frontRig.visible = rigState.front;
+    // 3D crowd in space: no moon floor, the stage and crowd float on asteroids (asteroids.ts).
+    this.ground.visible = !(params.crowd3d && space);
     this.space.group.visible = space;
     this.sea.group.visible = sea;
     this.sky.uniforms.uWorld.value = space ? 1 : sea ? 2 : 0;

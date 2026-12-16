@@ -472,7 +472,7 @@ function computePose(a: Bibo, t: number, beat: number): Pose {
     else if (em === 6) { pose.dr.set(0.75, 0.6 + Math.sin(t * 2.4 + a.seed) * 0.15, 0.45).normalize(); tilt = -0.3 - (1 + Math.sin(t * 2.4 + a.seed)) * 0.15; }
   }
   if (em === 3 || em === 2) lean = Math.sin(t * 1.2 + a.seed) * 0.1;
-  if (a.booth && !(t < a.emEnd) && lift < 0.001 && age >= 0.8) {
+  if (a.booth && a.y && !(t < a.emEnd) && lift < 0.001 && age >= 0.8) {
     // Working the desk: hands down on the faders, nodding along to the beat.
     const f = t * 2.2 + a.seed * 5;
     pose.dl.set(-0.05 + Math.sin(f) * 0.12, -0.45 + Math.sin(f * 1.7) * 0.08, 0.9).normalize();
@@ -531,7 +531,7 @@ export class Crowd3D {
     return v;
   }
 
-  update(camera: THREE.PerspectiveCamera, t: number, beat: number): void {
+  update(camera: THREE.PerspectiveCamera, t: number, beat: number, list: Bibo[] = crowd): void {
     // Lights down: the crowd goes dim too, lit mostly by lighters and phones.
     const lit = 1 - S.dim * 0.72;
     this.hemi.intensity = 1.6 * lit; this.key.intensity = 2.4 * lit;
@@ -540,7 +540,7 @@ export class Crowd3D {
 
     const fwd = _v.set(0, 0, -1).applyQuaternion(camera.quaternion);
     let hide = 0;
-    if (S.shot === 'close' && S.target) {
+    if (S.shot === 'close' && S.target && list === crowd) {
       const d = (S.target.x - camera.position.x) * fwd.x + (S.target.z - camera.position.z) * fwd.z - camera.position.y * fwd.y;
       hide = Math.max(0.01, d - 0.7);
     }
@@ -548,10 +548,10 @@ export class Crowd3D {
     const shadow = this.batch({ geo: 'disc', mat: 'shadow', edge: false } as Part);
     const flick = 0.8 + Math.random() * 0.45;
 
-    for (const a of crowd) {
+    for (const a of list) {
       if (hide > 0 && a !== S.target && (a.x - camera.position.x) * fwd.x + (a.z - camera.position.z) * fwd.z - camera.position.y * fwd.y < hide) continue;
       const p = computePose(a, t, beat);
-      const yaw = a.booth ? Math.PI + Math.sin(t * 0.4 + a.seed) * 0.08 + p.spin : Math.atan2(-a.x, STAGE_Z - a.z) + Math.sin(a.seed * 3) * 0.2 + Math.sin(t * 0.3 + a.seed) * 0.12 + p.spin;
+      const yaw = a.booth && a.y ? Math.PI + Math.sin(t * 0.4 + a.seed) * 0.08 + p.spin : Math.atan2(-a.x, STAGE_Z - a.z) + Math.sin(a.seed * 3) * 0.2 + Math.sin(t * 0.3 + a.seed) * 0.12 + p.spin;
       const qs = 1 / Math.sqrt(p.sq);
       mR.compose(_v.set(a.x, p.hop + (a.y ?? 0), a.z), _q.setFromEuler(_e.set(0, yaw, 0)), _s.set(qs, p.sq, qs));
       mB.multiplyMatrices(mR, this.tmp.compose(_v.set(0, 0.36, 0), _q.setFromEuler(_e.set(0, 0, -p.lean)), _s.set(1, 1, 1)));
@@ -594,4 +594,42 @@ export class Crowd3D {
 
   /** How many draw calls the crowd costs right now (for the stats line). */
   get drawCalls(): number { let n = 0; for (const b of this.batches.values()) if (b.mesh.visible) n += b.edge ? 2 : 1; return n; }
+}
+
+/* ---------- portraits: one Bibo rendered on its own, for the wormhole (sucked.ts) ---------- */
+let studio: { r: THREE.WebGLRenderer; crowd: Crowd3D; scene: THREE.Scene; cam: THREE.PerspectiveCamera; rt: THREE.WebGLRenderTarget; px: Uint8Array } | null = null;
+let studioRenderer: THREE.WebGLRenderer | null = null;
+export function setPortraitRenderer(r: THREE.WebGLRenderer): void { studioRenderer = r; }
+
+/** A 3D picture of this Bibo with its hands up, on a transparent canvas (null if it can't be drawn). */
+export function portrait3d(a: Bibo, size: number): HTMLCanvasElement | null {
+  const r = studioRenderer;
+  if (!r) return null;
+  if (!studio || studio.rt.width !== size) {
+    const scene = new THREE.Scene(), c = new Crowd3D();
+    scene.add(c.group);
+    const cam = new THREE.PerspectiveCamera(34, 1, 0.1, 50);
+    cam.position.set(0, 1.5, -5.2); cam.lookAt(0, 1.25, 0);
+    studio = { r, crowd: c, scene, cam, rt: new THREE.WebGLRenderTarget(size, size), px: new Uint8Array(size * size * 4) };
+  }
+  const st = studio;
+  // Hands up in a panic, facing the camera, and none of the wormhole's lift or spin
+  const me: Bibo = { ...a, x: 0, z: 0, y: 0, booth: undefined, born: -99, em: 9, emEnd: Infinity, seed: 0 };
+  const lift = worldState.lift, grav = worldState.grav;
+  worldState.lift = 0; worldState.grav = 0;
+  try { st.crowd.update(st.cam, S.t, S.beat, [me]); } finally { worldState.lift = lift; worldState.grav = grav; }
+  const prev = r.getRenderTarget(), clear = r.getClearColor(new THREE.Color()), alpha = r.getClearAlpha();
+  r.setRenderTarget(st.rt);
+  r.setClearColor(0x000000, 0);
+  r.clear();
+  r.render(st.scene, st.cam);
+  r.readRenderTargetPixels(st.rt, 0, 0, size, size, st.px);
+  r.setRenderTarget(prev);
+  r.setClearColor(clear, alpha);
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = size;
+  const img = cv.getContext('2d')!.createImageData(size, size);
+  for (let y = 0; y < size; y++) img.data.set(st.px.subarray((size - 1 - y) * size * 4, (size - y) * size * 4), y * size * 4); // GL rows run bottom-up
+  cv.getContext('2d')!.putImageData(img, 0, 0);
+  return cv;
 }

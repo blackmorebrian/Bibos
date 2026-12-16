@@ -8,10 +8,12 @@ import { ACTIONS } from '@bibos/shared';
 import { params, serverBase } from './params';
 import { isBlackout, S, clock, crowd, boothBibos, crowdVersion, setCrowd, live, pyro, simTick, drop, toggleLights, spamEmote, everyone, type ShotName } from './sim';
 import { Crowd } from './crowd';
-import { Crowd3D } from './crowd3d';
-import { Pit } from './pit';
+import { Crowd3D, setPortraitRenderer } from './crowd3d';
+import { Pit, FRONT_Z } from './pit';
 import { Canyon } from './canyon';
 import { Venue, BOOTH_SPOTS, RISER } from './venue';
+import { Asteroids } from './asteroids';
+import { Reef } from './reef';
 import { World } from './world';
 import { Lights } from './lights';
 import { Fx } from './fx';
@@ -81,9 +83,14 @@ const fx = new Fx(atlas, crowdR.baseTex);
 scene.add(world.group, crowdR.mesh, crowdR.glowMesh, lights.group, fx.group);
 // Test switch (?crowd3d=1): 3D Bibos in a fenced pit instead of the flat paper crowd.
 const crowd3d = params.crowd3d ? new Crowd3D() : null;
+if (crowd3d) setPortraitRenderer(renderer);
 const pit = params.crowd3d ? new Pit() : null;
 const canyon = params.crowd3d ? new Canyon() : null;
 const venue = params.crowd3d ? new Venue() : null;
+const asteroids = params.crowd3d ? new Asteroids() : null;
+if (asteroids) scene.add(asteroids.group);
+const reef = params.crowd3d ? new Reef() : null;
+if (reef) scene.add(reef.group);
 if (canyon && venue) scene.add(canyon.group, venue.group);
 if (crowd3d && pit) { scene.add(crowd3d.group, pit.group); crowdR.mesh.visible = crowdR.glowMesh.visible = false; }
 const worlds = new Worlds();
@@ -188,11 +195,18 @@ function frame(): void {
     try { crowd3d.update(camera, t, beat); } catch (e) { console.warn('3d crowd', e); }
     pit.group.visible = worldState.current === 'festival' && worldState.target === 'festival';
     if (canyon) canyon.group.visible = pit.group.visible;
+    if (reef) { reef.group.visible = worldState.current === 'underwater' && worldState.target === 'underwater'; reef.update(pit.w, pit.d, FRONT_Z, t, beat); }
+    if (asteroids) { asteroids.group.visible = worldState.current === 'space' && worldState.target === 'space'; asteroids.update(pit.w, pit.d, t); }
     if (venue) {
       venue.group.visible = pit.group.visible; venue.update(pit.w, pit.d);
       // Mods working the sound desk stand behind it on the riser
       const bp = venue.booth.position;
-      boothBibos().forEach((b, i) => { const s = BOOTH_SPOTS[i % BOOTH_SPOTS.length]; b.x = bp.x + s[0]; b.z = bp.z + s[1]; b.y = venue.group.visible ? RISER : 0; });
+      // (In other worlds the booth is gone, so they wait in their crowd spot.)
+      boothBibos().forEach((b, i) => {
+        const s = BOOTH_SPOTS[i % BOOTH_SPOTS.length];
+        if (venue.group.visible) { b.x = bp.x + s[0]; b.z = bp.z + s[1]; b.y = RISER; }
+        else if (b.booth) { b.x = b.booth.x; b.z = b.booth.z; b.y = 0; }
+      });
     }
     pit.update(dt, t);
   } else crowdR.update(camera, t, beat);

@@ -14,7 +14,7 @@ import { aim, chaseLevel, strobeLevel } from './looks';
 import { Beams } from './beams';
 import { params } from './params';
 import { Lasers } from './lasers';
-import { ROOF, DELAY, HEAD_Y, BLINDERS_BACK, BLINDERS_FRONT, podLamps } from './rig';
+import { ROOF, DELAY, HEAD_Y, BLINDERS_BACK, BLINDERS_FRONT, podLamps, rigState } from './rig';
 
 export class Lights {
   readonly group = new THREE.Group();
@@ -83,7 +83,7 @@ export class Lights {
       // On the roof truss (stage), or under the delay truss out in the crowd (DJ's view; its
       // lower heads are the roof rig behind the DJ, so their beams come from over the camera).
       const o = back ? (up ? [s * 36, HEAD_Y.roofUp, ROOF.z] : [s * 34, HEAD_Y.roofDown, ROOF.z])
-        : up ? [s * (DELAY.x - 2), HEAD_Y.delay, DELAY.z - 0.2] : [s * 34, HEAD_Y.roofDown, ROOF.z];
+        : up ? (rigState.front ? [s * (DELAY.x - 2), HEAD_Y.delay, DELAY.z - 0.2] : [s * 36, HEAD_Y.roofUp, ROOF.z]) : [s * 34, HEAD_Y.roofDown, ROOF.z];
       let g: number[], pool = false;
       if (back) {
         // Seen from the crowd: the upper heads fan out over the audience toward the camera (low tilt)
@@ -115,7 +115,7 @@ export class Lights {
       const ba = Math.max(kickBlind, blind);
       const size = 1 + S.blind * 0.35;
       // On the kick only the roof row punches; held or latched, the whole bank goes.
-      const pods = back ? BLINDERS_BACK : BLINDERS_FRONT;
+      const pods = back ? BLINDERS_BACK : rigState.front ? BLINDERS_FRONT : [];
       pods.forEach((pod, i) => {
         const a = blind > kickBlind ? ba : i < 7 ? kickBlind : 0;
         if (a <= 0.01) return;

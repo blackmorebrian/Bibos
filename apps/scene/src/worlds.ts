@@ -12,6 +12,7 @@
  */
 import * as THREE from 'three';
 import { S, reduceMotion } from './sim';
+import { params } from './params';
 
 export const WORLDS = ['festival', 'space', 'underwater'] as const;
 export type WorldName = (typeof WORLDS)[number];
@@ -202,14 +203,18 @@ export class SpaceProps {
       c.position.set(x, y, 429.9);
       g.add(c);
     }
-    // Moon surface ridges around and behind the stage (they replace the mountains).
+    // Moon surface ridges around and behind the stage (they replace the mountains), and craters.
+    // The 3D crowd floats on asteroids instead, so it has no moon surface.
+    const surface = new THREE.Group();
+    surface.visible = !params.crowd3d;
+    g.add(surface);
     const ridge = (pts: number[][], z: number, color: string) => {
       const s = new THREE.Shape();
       s.moveTo(pts[0][0], pts[0][1]);
       for (const [x, y] of pts.slice(1)) s.lineTo(x, y);
       const m = new THREE.Mesh(new THREE.ShapeGeometry(s), flat(color));
       m.position.z = z;
-      g.add(m);
+      surface.add(m);
     };
     ridge([[-260, 0], [-200, 18], [-170, 10], [-120, 30], [-90, 14], [-60, 22], [-40, 8], [40, 8], [70, 26], [100, 12], [140, 34], [190, 14], [260, 0]], -90, '#3b3270');
     ridge([[-200, 0], [-150, 10], [-110, 6], [-75, 16], [-50, 4], [50, 4], [80, 14], [120, 6], [160, 12], [200, 0]], -40, '#4a3f86');
@@ -222,7 +227,7 @@ export class SpaceProps {
     const crater = (x: number, z: number, r: number) => {
       const rim = new THREE.Mesh(new THREE.CircleGeometry(r * 1.15, 32), flat('#5a4e98'));
       const pit = new THREE.Mesh(new THREE.CircleGeometry(r, 32), flat('#2e2760'));
-      for (const [m, y] of [[rim, 0.02], [pit, 0.04]] as const) { m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.renderOrder = -89; g.add(m); }
+      for (const [m, y] of [[rim, 0.02], [pit, 0.04]] as const) { m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.renderOrder = -89; surface.add(m); }
     };
     for (const [x, z, r] of [[-62, 8, 6], [70, 20, 8], [-85, 40, 10], [95, 60, 7], [-60, -6, 3], [58, -5, 3.5], [-120, 90, 14], [130, 110, 12]]) crater(x, z, r);
     // Rocks drifting in the sky.

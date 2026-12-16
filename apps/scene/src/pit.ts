@@ -10,7 +10,8 @@ import { crowd } from './sim';
 import { sign } from './venue';
 import { glows } from './bloom';
 
-const FRONT_Z = 3.5, SECTION = 2, MIN_W = 5, MIN_D = 8.8, MARGIN = 1.5;
+export const FRONT_Z = 3.5;
+const SECTION = 2, MIN_W = 5, MIN_D = 8.8, MARGIN = 1.5;
 
 /** One crowd-barrier section, 2 long, built along +x from 0. */
 function barrierGeo(): THREE.BufferGeometry {
@@ -65,7 +66,7 @@ export class Pit {
   update(dt: number, t: number): void {
     // Wrap the crowd: furthest Bibo out to the side and back, plus some room.
     let w = MIN_W, d = MIN_D;
-    for (const a of crowd) { if (a.booth) continue; w = Math.max(w, Math.abs(a.x) + MARGIN); d = Math.max(d, a.z + MARGIN); }
+    for (const a of crowd) { if (a.booth && a.y) continue; w = Math.max(w, Math.abs(a.x) + MARGIN); d = Math.max(d, a.z + MARGIN); }
     const k = Math.min(1, dt * 1.5);
     this.w += (w - this.w) * k; this.d += (d - this.d) * k;
     if (Math.abs(this.w - this.laidW) > 0.02 || Math.abs(this.d - this.laidD) > 0.02) this.layout();

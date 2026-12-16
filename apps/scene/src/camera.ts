@@ -21,7 +21,7 @@ const SHOTS: Record<ShotName, (t: number) => Shot> = {
   close: (t) => { const a = S.target || crowd[0] || { x: 0, z: 4 }; return { p: [a.x + Math.sin(t * 0.35) * 0.7, 2.05, a.z - 3.7], l: [a.x, 1.55, a.z], f: 0.92 }; },
   back: (t) => ({ p: [Math.sin(t * 0.11) * 6, 8, S.maxZ + 12], l: [Math.sin(t * 0.11) * 2, 13, -17], f: 0.72 }),
   // Extra wide: far back past the crowd and up high, the whole stage (and the pirate ship's masts) in view.
-  far: (t) => params.crowd3d && worldState.current === 'festival'
+  far: (t) => params.crowd3d && worldState.current !== 'underwater' // canyon and asteroids are compact; the ship needs the big view
     ? { p: [Math.sin(t * 0.07) * 4, 19, 34], l: [Math.sin(t * 0.07) * 3, 8, -6], f: 0.62 } // stays inside the canyon
     : { p: [Math.sin(t * 0.07) * 10, 28, Math.min(170, Math.max(125, S.maxZ + 70))], l: [Math.sin(t * 0.07) * 4, 36, -20], f: 0.9 },
 };

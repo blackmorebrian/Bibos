@@ -41,7 +41,7 @@ class Kit {
 }
 
 /** A sign board with big text, as a texture (redrawn once the festival font has loaded). */
-function sign(text: string, bg: string, fg: string, w: number, h: number): THREE.Mesh {
+export function sign(text: string, bg: string, fg: string, w: number, h: number): THREE.Mesh {
   const c = document.createElement('canvas'); c.width = 512; c.height = Math.round(512 * h / w);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.NoColorSpace; tex.anisotropy = 4;

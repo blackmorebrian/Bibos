@@ -2,11 +2,12 @@
  * The fenced festival pit for the 3D crowd (test switch: ?crowd3d=1).
  * Crowd barriers wrap the crowd closely and slide out as more viewers join,
  * so 8 Bibos look packed and 200 get a bigger pit. String lights run along the
- * fences between corner posts, and two food stalls sit outside the back corners.
+ * fences between corner posts, and two stalls (T-Yar's Tickle Hut, Succ Zone) sit outside the back corners.
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { crowd } from './sim';
+import { sign } from './venue';
 import { glows } from './bloom';
 
 const FRONT_Z = 3.5, SECTION = 2, MIN_W = 5, MIN_D = 8.8, MARGIN = 1.5;
@@ -41,19 +42,21 @@ export class Pit {
     this.posts = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.09, 3.4, 8).translate(0, 1.7, 0), toon('#3a3170'), 8);
     for (const im of [this.barriers, this.bulbs, this.posts]) { im.frustumCulled = false; im.count = 0; this.group.add(im); }
     glows(this.bulbs);
-    for (const s of [-1, 1]) this.stalls.push(this.stall(s < 0 ? '#ff3d81' : '#19d3c5', s));
+    this.stalls.push(this.stall('#ff3d81', -1, "T-YAR'S\nTICKLE HUT"), this.stall('#19d3c5', 1, 'SUCC\nZONE'));
   }
 
-  /** A little food stall: counter, striped canopy on poles, glowing sign. */
-  private stall(canopy: string, side: number): THREE.Group {
+  /** A little stall: counter, striped canopy on poles and a name sign. */
+  private stall(canopy: string, side: number, name: string): THREE.Group {
     const g = new THREE.Group();
     const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
     add(new THREE.BoxGeometry(2.6, 1.0, 1.1), toon('#ffc21a'), 0, 0.5, 0);
     add(new THREE.BoxGeometry(2.7, 0.08, 1.2), toon('#fffdf6'), 0, 1.04, 0);
     for (const x of [-1.25, 1.25]) for (const z of [-0.5, 0.5]) add(new THREE.CylinderGeometry(0.04, 0.04, 2.3, 6), toon('#3a3170'), x, 1.15, z);
     for (let i = 0; i < 6; i++) add(new THREE.BoxGeometry(2.8 / 6, 0.12, 1.5), toon(i % 2 ? '#fffdf6' : canopy), -1.4 + (i + 0.5) * (2.8 / 6), 2.35, 0.08).rotation.x = -0.12;
-    const sign = add(new THREE.BoxGeometry(1.4, 0.4, 0.06), new THREE.MeshBasicMaterial({ color: canopy }), 0, 2.75, 0.3);
-    glows(sign);
+    add(new THREE.BoxGeometry(2.5, 0.7, 0.06), toon('#3a3170'), 0, 2.95, 0.3); // sign board backing
+    const board = sign(name, canopy, '#fffdf6', 2.4, 0.62);
+    board.position.set(0, 2.95, 0.34);
+    g.add(board);
     g.rotation.y = -side * Math.PI / 2; // face into the pit
     this.group.add(g);
     return g;

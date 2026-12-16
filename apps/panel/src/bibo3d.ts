@@ -191,6 +191,7 @@ function build(): void {
 
 /* ---------- moves, to a 124 bpm beat ---------- */
 const BPM = 124;
+const DOWN = new THREE.Vector3(0, -1, 0), clapDir = new THREE.Vector3();
 function animate(t: number): void {
   const b = (t * BPM) / 60, ph = (b % 1), beatPulse = Math.pow(1 - ph, 3);
   const age = t - moveAt;
@@ -224,7 +225,14 @@ function animate(t: number): void {
   head.rotation.set(-nod + 0.05, Math.sin(b * Math.PI * 0.5) * 0.15, -lean * 0.6);
   // Arms: z swings out/up, x swings forward (clap)
   armL.rotation.set(fL, 0, -aL); armR.rotation.set(fR, 0, -aR);
-  if (move === 'clap') { armL.rotation.z = -0.6; armR.rotation.z = 0.6; armL.rotation.y = -0.6; armR.rotation.y = 0.6; }
+  if (move === 'clap') {
+    // Point each arm from its shoulder at a spot in front of the chest; hands snap together on every beat.
+    const gap = ph < 0.12 ? 0 : Math.min(1, (ph - 0.12) / 0.25) * (ph > 0.75 ? (1 - ph) / 0.25 : 1);
+    for (const [arm, s] of [[armL, -1], [armR, 1]] as const) {
+      clapDir.set(s * (-0.02 + gap * 0.25) - arm.position.x, 0.66 - arm.position.y, 0.38).normalize();
+      arm.quaternion.setFromUnitVectors(DOWN, clapDir);
+    }
+  }
   legL.rotation.x = move === 'dance' ? Math.max(0, legLift) * -0.6 : 0;
   legR.rotation.x = move === 'dance' ? Math.max(0, -legLift) * -0.6 : 0;
   const sh = 1 - Math.min(0.6, y) * 0.6;

@@ -18,6 +18,7 @@ import { MOTIONS, CHASES, STROBE_RATES } from './looks';
 import { LASER_LOOKS } from './lasers';
 import { params } from './params';
 import type { ChatMessage } from './twitch';
+import { LINK, split, type Piece } from './chatwall';
 
 /** Bots never join and never count toward hype. */
 const BOTS = new Set([
@@ -275,6 +276,7 @@ export function applyCommand(what: string, arg: string, lag = 0): void {
       else if (arg === 'all') { let k = 0; for (const v of byLogin.values()) if (k++ < 40) jetpack(v); }
       break;
     }
+    case 'bubbles': params.bubbles = arg !== 'off'; if (!params.bubbles) clearBubbles(); break;
     case 'help':
       if (arg === 'off' || arg === 'hide') { if (S.t - S.helpAt < HELP_SECONDS - 0.5) S.helpAt = S.t - HELP_SECONDS + 0.45; } // slide it away now
       else S.helpAt = S.t;
@@ -343,6 +345,7 @@ export function handleChat(m: ChatMessage): void {
   }
   liveChat(m.login, keys[0] ?? null);
 
+  if (a) showBubble(a, m);
   if (a) {
     a.lastEmote = S.t; // pops their name tag
     for (const k of keys) addFloat(a.x, a.z, k, false);
@@ -352,6 +355,46 @@ export function handleChat(m: ChatMessage): void {
     if (rnd() < 0.7 && b) for (const k of keys) addFloat(b.x, b.z, k, false);
     else { const sp = SEA[Math.floor(rnd() * SEA.length)]; addFloat(sp[0], sp[1], keys[0], true); }
   }
+}
+
+/** Longest chat bubble, in characters (emotes count as 2). Longer messages get cut with "…". */
+export const BUBBLE_CHARS = 60;
+const BUBBLE_EMOTES = 6;
+
+/** Their message, in a bubble over their head. Commands and links never show. */
+function showBubble(a: Bibo, m: ChatMessage): void {
+  const text = m.text.trim();
+  if (!params.bubbles || !text || text.startsWith('!') || LINK.test(text)) return;
+  const pieces: Piece[] = [];
+  let left = BUBBLE_CHARS, emotes = 0, cut = false;
+  for (const p of split(text, m.emoteAt ?? [])) {
+    if ('emote' in p) {
+      if (emotes >= BUBBLE_EMOTES || left < 2) { cut = true; break; }
+      pieces.push(p); emotes++; left -= 2;
+      continue;
+    }
+    const chars = Array.from(p.text);
+    if (chars.length > left) {
+      // Cut at a word if there's one nearby.
+      let s = chars.slice(0, left).join('');
+      const sp = s.lastIndexOf(' ');
+      if (sp > left * 0.6) s = s.slice(0, sp);
+      if (s.trim()) pieces.push({ text: s.trimEnd() });
+      cut = true; break;
+    }
+    pieces.push(p); left -= chars.length;
+  }
+  if (cut) pieces.push({ text: '…' });
+  if (!pieces.length) return;
+  const len = BUBBLE_CHARS - left;
+  a.bubble = { pieces, at: S.t, until: S.t + Math.min(7, 3.5 + len * 0.06), id: m.id };
+}
+/** A mod deleted a message: take its bubble down. */
+export function removeBubble(id: string): void {
+  for (const b of byLogin.values()) if (b.bubble?.id === id) b.bubble = undefined;
+}
+export function clearBubbles(): void {
+  for (const b of byLogin.values()) b.bubble = undefined;
 }
 
 function save(): void {

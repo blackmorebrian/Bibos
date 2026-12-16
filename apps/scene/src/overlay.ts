@@ -10,8 +10,11 @@ import { HELP_SECONDS, joinedCount } from './viewers';
 import { crowd, S, reduceMotion, clock, joins, live } from './sim';
 import { poseHop } from './crowd';
 import { params } from './params';
+import { emoteImage, emoteBroken, type Piece } from './chatwall';
 
 const PAPER = '#fffdf6', INK = '#1a1358';
+/** Most chat bubbles on screen at once; the newest messages win. */
+const MAX_BUBBLES = 6;
 const DISPLAY = '"Bowlby One","Arial Black",Impact,sans-serif';
 
 export class Overlay {
@@ -74,16 +77,19 @@ export class Overlay {
     const cand: [typeof crowd[number], number, number][] = [];
     for (const a of crowd) {
       const rec = t - a.lastEmote;
+      if (a.bubble && (t > a.bubble.until + 0.3 || !params.bubbles)) a.bubble = undefined;
       const d = (a.x - cam.position.x) * fwd.x + (0 - cam.position.y) * fwd.y + (a.z - cam.position.z) * fwd.z;
       if (d < 0.9) continue;
       const s = fpx / d;
-      if (rec < 2.4 || s > 210) cand.push([a, -rec + (a === S.target && S.shot === 'close' ? 100 : 0), s]);
+      // Someone talking goes first (newest message first), so their bubble gets the room.
+      const talk = a.bubble ? 50 - (t - a.bubble.at) : 0;
+      if (rec < 2.4 || s > 210 || talk) cand.push([a, (talk || -rec) + (a === S.target && S.shot === 'close' ? 100 : 0), s]);
     }
     cand.sort((x, y) => y[1] - x[1]);
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     this.placed.length = 0;
-    let n = 0;
+    let n = 0, nb = 0;
     for (const [a, , s] of cand) {
       if (n >= 16) break;
       const { hop, em } = poseHop(a, t, beat);
@@ -105,7 +111,71 @@ export class Overlay {
       g.fillStyle = a.nameColor;
       g.fillText(a.name, x0, y + fs * 0.04);
       g.globalAlpha = 1;
+      if (a.bubble && nb < MAX_BUBBLES && this.bubble(a.bubble, x0, top, h, fs, t, k)) nb++;
     }
+  }
+
+  /** A chat bubble sitting on top of a name tag (or under it, when the tag is near the top of the
+      screen). Skipped if it would cover another tag or bubble. */
+  private bubble(b: NonNullable<typeof crowd[number]['bubble']>, x0: number, tagTop: number, tagH: number, fs: number, t: number, k: number): boolean {
+    const { g, W } = this;
+    const bf = fs * 0.92, lh = bf * 1.32, em = bf * 1.3, pad = bf * 0.55, tail = bf * 0.5;
+    const maxW = (this.portrait ? 520 : 400) * k;
+    g.font = `700 ${bf}px Figtree,system-ui,sans-serif`;
+    const space = g.measureText(' ').width;
+    // Lay out: words and emotes, wrapped to at most 3 lines.
+    const lines: { w: number; items: (Piece & { x: number })[] }[] = [{ w: 0, items: [] }];
+    const put = (p: Piece, w: number) => {
+      let L = lines[lines.length - 1];
+      if (L.w > 0 && L.w + space + w > maxW) {
+        if (lines.length >= 3) return false;
+        L = { w: 0, items: [] }; lines.push(L);
+      }
+      const x = L.w ? L.w + space : 0;
+      L.items.push({ ...p, x }); L.w = x + w;
+      return true;
+    };
+    outer: for (const p of b.pieces) {
+      if ('emote' in p) { if (!emoteBroken(p.emote) && !put(p, em)) break; continue; }
+      for (const word of p.text.split(/\s+/)) {
+        if (!word) continue;
+        let shown = word, w = g.measureText(word).width;
+        while (w > maxW && shown.length > 1) { shown = shown.slice(0, -1); w = g.measureText(shown + '…').width; }
+        if (shown !== word) shown += '…';
+        if (!put({ text: shown }, w)) break outer;
+      }
+    }
+    if (!lines[0].items.length) return false;
+    const bw = Math.max(...lines.map((l) => l.w)) + pad * 2, bh = lines.length * lh + pad * 1.4;
+    const below = tagTop - tail - 3 * k - bh < 0;
+    const top = below ? tagTop + tagH + tail + 3 * k : tagTop - tail - 3 * k - bh, bottom = top + bh;
+    const x = clamp(x0 - bw / 2, 4 * k, W - bw - 4 * k);
+    const rTop = below ? top - tail : top;
+    if (this.placed.some((r) => x < r[0] + r[2] && x + bw > r[0] && rTop < r[1] + r[3] && rTop + bh + tail > r[1])) return false;
+    this.placed.push([x, rTop, bw, bh + tail]);
+    const tipY = below ? top - tail : bottom + tail, baseY = below ? top + 1 : bottom - 1;
+
+    const age = t - b.at;
+    const pop = reduceMotion ? 1 : Math.min(1, age / 0.18);
+    const sc = reduceMotion ? 1 : 0.6 + 0.4 * (1 - Math.pow(1 - pop, 3)) + 0.06 * Math.sin(pop * Math.PI);
+    g.save();
+    g.globalAlpha = Math.min(pop * 1.5, 1, (b.until + 0.3 - t) / 0.3) * (S.dim > 0.5 ? 0.92 : 1);
+    g.translate(x0, tipY); g.scale(sc, sc); g.translate(-x0, -tipY);
+    g.fillStyle = PAPER;
+    g.beginPath(); g.roundRect(x, top, bw, bh, Math.min(bh / 2, bf * 0.9)); g.fill();
+    const tx = clamp(x0, x + bf, x + bw - bf);
+    g.beginPath(); g.moveTo(tx - tail, baseY); g.lineTo(tx + tail * 0.2, baseY); g.lineTo(x0, tipY); g.closePath(); g.fill();
+    g.fillStyle = INK; g.textAlign = 'left'; g.textBaseline = 'middle';
+    lines.forEach((L, i) => {
+      const lx = x + (bw - L.w) / 2, ly = top + pad * 0.7 + lh * (i + 0.5);
+      for (const it of L.items) {
+        if ('emote' in it) { const img = emoteImage(it.emote, () => {}); if (img) g.drawImage(img, lx + it.x, ly - em / 2, em, em); }
+        else g.fillText(it.text, lx + it.x, ly + bf * 0.04);
+      }
+    });
+    g.restore();
+    g.textAlign = 'center';
+    return true;
   }
 
   /** "<name> JOINED THE CROWD" stickers, bottom left, newest at the bottom. */

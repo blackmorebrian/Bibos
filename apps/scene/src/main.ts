@@ -19,7 +19,7 @@ import { updateCamera, cutTo, SHOT_NAMES } from './camera';
 import { drone } from './drone';
 import { SpriteBatch } from './sprites';
 import { TwitchChat, parseEmotes, parseEmoteRanges, type ChatMessage } from './twitch';
-import { handleChat, removeViewer, restoreViewers, joinedCount, handleSub, isBot } from './viewers';
+import { handleChat, removeViewer, restoreViewers, joinedCount, handleSub, isBot, removeBubble, clearBubbles } from './viewers';
 import { ChatWall } from './chatwall';
 import { connectHub, monitorFrame } from './control';
 import { Worlds, worldState } from './worlds';
@@ -86,8 +86,8 @@ function onChat(m: ChatMessage): void {
 }
 const twitch = params.channel
   ? new TwitchChat(params.channel, onChat, (login) => { removeViewer(login); chatWall.removeUser(login); }, handleSub, {
-    deleted: (id) => chatWall.removeId(id),
-    cleared: () => chatWall.clear(),
+    deleted: (id) => { chatWall.removeId(id); removeBubble(id); },
+    cleared: () => { chatWall.clear(); clearBubbles(); },
   })
   : null;
 if (twitch) restoreViewers();

@@ -11,7 +11,7 @@ import * as THREE from 'three';
 
 const W = 448, H = 512, PAD = 18, SIDE = 44, FS = 34, LINE = 42, EMOTE = 38;
 const MAX_KEEP = 24, MAX_CHARS = 200, MAX_LINES = 4, SLIDE = 0.35;
-const LINK = /(https?:\/\/|www\.|\b[a-z0-9-]+\.(com|net|org|tv|gg|ly|io|co|me|xyz|link|shop)\b)/i;
+export const LINK = /(https?:\/\/|www\.|\b[a-z0-9-]+\.(com|net|org|tv|gg|ly|io|co|me|xyz|link|shop)\b)/i;
 const NAME_COLORS = ['#ff7eb6', '#5ee6d8', '#ffd25e', '#a998ff', '#ff9a5e', '#8fe36b', '#7fc8ff'];
 
 export interface WallMessage {
@@ -19,10 +19,13 @@ export interface WallMessage {
   /** Emotes by position in the text (in characters, end inclusive), as Twitch sends them. */
   emoteAt?: { start: number; end: number; id: string }[];
 }
-type Piece = { text: string } | { emote: string };
+export type Piece = { text: string } | { emote: string };
 interface Entry { id?: string; login: string; name: string; color: string; pieces: Piece[]; h: number }
 
 const emoteImgs = new Map<string, HTMLImageElement | null>();
+const broken = new Set<string>();
+/** Twitch had no picture for this emote (it was removed): leave it out rather than show a gap. */
+export const emoteBroken = (id: string): boolean => broken.has(id);
 
 export class ChatWall {
   readonly texture: THREE.CanvasTexture;
@@ -149,7 +152,7 @@ export class ChatWall {
 }
 
 /** Split text into words and emotes using Twitch's character positions. */
-function split(text: string, at: { start: number; end: number; id: string }[]): Piece[] {
+export function split(text: string, at: { start: number; end: number; id: string }[]): Piece[] {
   const chars = Array.from(text).slice(0, MAX_CHARS);
   const out: Piece[] = [];
   let i = 0;
@@ -164,7 +167,7 @@ function split(text: string, at: { start: number; end: number; id: string }[]): 
 }
 
 /** Chat colors made bright enough to read on the dark screen. */
-function nameColor(hex: string, login: string): string {
+export function nameColor(hex: string, login: string): string {
   if (!/^#[0-9a-f]{6}$/i.test(hex)) {
     let h = 0;
     for (const ch of login) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
@@ -177,12 +180,13 @@ function nameColor(hex: string, login: string): string {
   return `#${c.getHexString()}`;
 }
 
-function emoteImage(id: string, onLoad: () => void): HTMLImageElement | null {
+export function emoteImage(id: string, onLoad: () => void): HTMLImageElement | null {
   if (emoteImgs.has(id)) return emoteImgs.get(id)!;
   emoteImgs.set(id, null);
   const img = new Image();
   img.crossOrigin = 'anonymous';
   img.onload = () => { emoteImgs.set(id, img); onLoad(); };
+  img.onerror = () => broken.add(id);
   img.src = `https://static-cdn.jtvnw.net/emoticons/v2/${encodeURIComponent(id)}/static/dark/2.0`;
   return null;
 }

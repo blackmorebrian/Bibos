@@ -119,6 +119,8 @@ export interface Bibo {
   dirty: boolean;
   /** Twitch login of the real viewer who owns this Bibo (undefined = NPC). */
   viewer?: string;
+  /** Their latest chat message, shown in a bubble over their head (bubbles.ts). */
+  bubble?: { pieces: import('./chatwall').Piece[]; at: number; until: number; id?: string };
 }
 
 /* ---------- crowd slots: rows of a loose grid, nearest the stage first ---------- */

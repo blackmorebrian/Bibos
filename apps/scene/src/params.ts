@@ -35,6 +35,8 @@ export const params = {
   seed: num('seed', 7),
   shot: q.get('shot'),
   labels: q.get('labels') !== '0',
+  /** Chat bubbles over viewers' heads ("!dj bubbles off" turns them off live). */
+  bubbles: q.get('bubbles') !== '0',
   /** Twitch channel to read chat from (anonymous, read-only). Empty = fake chat. */
   channel: channelParam.replace(/^#/, '').trim().toLowerCase(),
   /** Minutes between automatic "how to join" cards (0 = only when asked: desk button, !bibohelp or the C key). */

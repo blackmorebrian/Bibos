@@ -11,6 +11,7 @@ import { Crowd } from './crowd';
 import { Crowd3D } from './crowd3d';
 import { Pit } from './pit';
 import { Canyon } from './canyon';
+import { Venue } from './venue';
 import { World } from './world';
 import { Lights } from './lights';
 import { Fx } from './fx';
@@ -82,7 +83,8 @@ scene.add(world.group, crowdR.mesh, crowdR.glowMesh, lights.group, fx.group);
 const crowd3d = params.crowd3d ? new Crowd3D() : null;
 const pit = params.crowd3d ? new Pit() : null;
 const canyon = params.crowd3d ? new Canyon() : null;
-if (canyon) scene.add(canyon.group);
+const venue = params.crowd3d ? new Venue() : null;
+if (canyon && venue) scene.add(canyon.group, venue.group);
 if (crowd3d && pit) { scene.add(crowd3d.group, pit.group); crowdR.mesh.visible = crowdR.glowMesh.visible = false; }
 const worlds = new Worlds();
 worlds.onSwap = (w) => world.setWorld(w);
@@ -186,6 +188,7 @@ function frame(): void {
     try { crowd3d.update(camera, t, beat); } catch (e) { console.warn('3d crowd', e); }
     pit.group.visible = worldState.current === 'festival' && worldState.target === 'festival';
     if (canyon) canyon.group.visible = pit.group.visible;
+    if (venue) { venue.group.visible = pit.group.visible; venue.update(pit.w, pit.d); }
     pit.update(dt, t);
   } else crowdR.update(camera, t, beat);
   const W = renderer.domElement.width, H = renderer.domElement.height;

@@ -29,7 +29,8 @@ export class Pit {
   private bulbs: THREE.InstancedMesh;
   private posts: THREE.InstancedMesh;
   private stalls: THREE.Group[] = [];
-  private w = MIN_W; private d = MIN_D;
+  /** Current half-width and back edge of the pit (the venue props keep clear of it). */
+  w = MIN_W; d = MIN_D;
   private laidW = -1; private laidD = -1;
   private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private v = new THREE.Vector3(); private s = new THREE.Vector3(1, 1, 1);
   private bulbCols: THREE.Color[] = ['#ffd27a', '#ff7eb6', '#5ee6d8', '#ffffff'].map((c) => new THREE.Color(c));

@@ -294,15 +294,19 @@ function animate(t: number): void {
   }
   // Holding something up in the right hand
   const hold = move === 'lighter' || move === 'phone' || move === 'flag';
-  if (move === 'lighter') armR.quaternion.setFromUnitVectors(DOWN, clapDir.set(0.25, 1, 0.3).normalize());
+  // Held out to the side and a little forward, so the prop clears the big head, ears and hat brims.
+  if (move === 'lighter') armR.quaternion.setFromUnitVectors(DOWN, clapDir.set(0.75, 0.6, 0.45).normalize());
   if (move === 'phone') armR.quaternion.setFromUnitVectors(DOWN, clapDir.set(0.15, 0.75, 0.75).normalize());
-  if (move === 'flag') armR.quaternion.setFromUnitVectors(DOWN, clapDir.set(0.35 + Math.sin(b * Math.PI * 0.5) * 0.25, 1, 0.1).normalize());
+  if (move === 'flag') armR.quaternion.setFromUnitVectors(DOWN, clapDir.set(0.75, 0.6 + Math.sin(b * Math.PI * 0.5) * 0.15, 0.45).normalize());
   for (const [k, g] of Object.entries(props)) g.visible = k === move;
   if (hold) {
     const g = props[move as 'lighter' | 'phone' | 'flag'];
     g.position.set(0, -0.42, 0).applyQuaternion(armR.quaternion).add(armR.position);
     if (move === 'phone') g.position.z += 0.08;
-    g.rotation.set(0, 0, move === 'flag' ? -Math.sin(b * Math.PI * 0.5) * 0.35 : -lean * 0.5);
+    if (move === 'lighter') g.position.y += 0.07; // sits up out of the fist
+    // The flag waves outward only (never swings back into the head); the lighter just stays upright.
+    if (move === 'flag') g.rotation.set(0.15, 0, -0.3 - (1 + Math.sin(b * Math.PI * 0.5)) * 0.15);
+    else g.rotation.set(0, 0, -lean * 0.5);
   }
   for (const f of flames) f.scale.set(1, 0.8 + Math.random() * 0.45, 1);
   if (lighterGlow) lighterGlow.intensity = 2 + Math.random() * 1;

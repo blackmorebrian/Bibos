@@ -121,6 +121,37 @@ export interface Bibo {
   viewer?: string;
   /** Their latest chat message, shown in a bubble over their head (bubbles.ts). */
   bubble?: { pieces: import('./chatwall').Piece[]; at: number; until: number; id?: string };
+  /** Working the FOH booth (3D crowd, mods only): their spot in the crowd to go back to. */
+  booth?: { x: number; z: number };
+  /** Height of the floor they stand on (the booth riser), 0 on the ground. */
+  y?: number;
+}
+
+/** How many mods fit behind the sound desk. */
+export const BOOTH_SEATS = 3;
+export const boothBibos = (): Bibo[] => crowd.filter((b) => b.booth);
+
+/** Step up to the booth. Whoever's furthest back takes their spot, so the crowd stays packed. */
+export function toBooth(a: Bibo): boolean {
+  if (a.booth) return true;
+  if (boothBibos().length >= BOOTH_SEATS) return false;
+  let back: Bibo | null = null;
+  for (const b of crowd) if (!b.booth && b !== a && (!back || b.z + Math.abs(b.x) * 0.55 > back.z + Math.abs(back.x) * 0.55)) back = b;
+  if (back && back.z + Math.abs(back.x) * 0.55 > a.z + Math.abs(a.x) * 0.55) {
+    a.booth = { x: back.x, z: back.z };
+    back.x = a.x; back.z = a.z; back.dirty = true;
+  } else a.booth = { x: a.x, z: a.z };
+  a.born = S.t; a.dirty = true;
+  crowdChanged();
+  return true;
+}
+
+/** Back down into the crowd, at the back. */
+export function toCrowd(a: Bibo): void {
+  if (!a.booth) return;
+  a.x = a.booth.x; a.z = a.booth.z; a.booth = undefined; a.y = 0;
+  a.born = S.t; a.dirty = true;
+  crowdChanged();
 }
 
 /* ---------- crowd slots: rows of a loose grid, nearest the stage first ---------- */
@@ -224,7 +255,12 @@ export function appendBibo(): Bibo {
 /** Remove a Bibo. The newest arrival steps into the gap so the crowd stays packed. */
 export function removeBibo(a: Bibo): void {
   const last = crowd.pop()!;
-  if (last !== a) { last.x = a.x; last.z = a.z; last.id = a.id; crowd[a.id] = last; last.dirty = true; }
+  if (last !== a) {
+    // The gap is a's crowd spot (their saved one if they were up in the booth).
+    const x = a.booth?.x ?? a.x, z = a.booth?.z ?? a.z;
+    if (last.booth) last.booth = { x, z }; else { last.x = x; last.z = z; }
+    last.id = a.id; crowd[a.id] = last; last.dirty = true;
+  }
   if (S.target === a) S.target = null;
   crowdChanged();
 }

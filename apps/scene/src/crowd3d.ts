@@ -472,6 +472,15 @@ function computePose(a: Bibo, t: number, beat: number): Pose {
     else if (em === 6) { pose.dr.set(0.75, 0.6 + Math.sin(t * 2.4 + a.seed) * 0.15, 0.45).normalize(); tilt = -0.3 - (1 + Math.sin(t * 2.4 + a.seed)) * 0.15; }
   }
   if (em === 3 || em === 2) lean = Math.sin(t * 1.2 + a.seed) * 0.1;
+  if (a.booth && !(t < a.emEnd) && lift < 0.001 && age >= 0.8) {
+    // Working the desk: hands down on the faders, nodding along to the beat.
+    const f = t * 2.2 + a.seed * 5;
+    pose.dl.set(-0.05 + Math.sin(f) * 0.12, -0.45 + Math.sin(f * 1.7) * 0.08, 0.9).normalize();
+    pose.dr.set(0.05 + Math.sin(f * 1.3 + 2) * 0.12, -0.45 + Math.sin(f * 2.1 + 1) * 0.08, 0.9).normalize();
+    hop = s1 * 0.04; sq = 1 - 0.04 * Math.pow(1 - ph, 5); lean = Math.sin(t * 0.8 + a.seed) * 0.05; spin = 0; legL = legR = 0; tilt = 0; em = 0;
+    Object.assign(pose, { hop, sq, lean, spin, nod: 0.09 * Math.pow(1 - ph, 3) * 1.6, em, legL, legR, tilt });
+    return pose;
+  }
   Object.assign(pose, { hop, sq, lean, spin, nod: 0.05 * amp * Math.pow(1 - ph, 3) * 1.6, em, legL, legR, tilt });
   return pose;
 }
@@ -542,9 +551,9 @@ export class Crowd3D {
     for (const a of crowd) {
       if (hide > 0 && a !== S.target && (a.x - camera.position.x) * fwd.x + (a.z - camera.position.z) * fwd.z - camera.position.y * fwd.y < hide) continue;
       const p = computePose(a, t, beat);
-      const yaw = Math.atan2(-a.x, STAGE_Z - a.z) + Math.sin(a.seed * 3) * 0.2 + Math.sin(t * 0.3 + a.seed) * 0.12 + p.spin;
+      const yaw = a.booth ? Math.PI + Math.sin(t * 0.4 + a.seed) * 0.08 + p.spin : Math.atan2(-a.x, STAGE_Z - a.z) + Math.sin(a.seed * 3) * 0.2 + Math.sin(t * 0.3 + a.seed) * 0.12 + p.spin;
       const qs = 1 / Math.sqrt(p.sq);
-      mR.compose(_v.set(a.x, p.hop, a.z), _q.setFromEuler(_e.set(0, yaw, 0)), _s.set(qs, p.sq, qs));
+      mR.compose(_v.set(a.x, p.hop + (a.y ?? 0), a.z), _q.setFromEuler(_e.set(0, yaw, 0)), _s.set(qs, p.sq, qs));
       mB.multiplyMatrices(mR, this.tmp.compose(_v.set(0, 0.36, 0), _q.setFromEuler(_e.set(0, 0, -p.lean)), _s.set(1, 1, 1)));
       mH.multiplyMatrices(mB, this.tmp.compose(_v.set(0, 1.06, 0), _q.setFromEuler(_e.set(-p.nod + 0.04, Math.sin(t * 0.7 + a.seed) * 0.15, p.lean * 0.6)), _s.set(0.92, 0.92, 0.92)));
       mAL.multiplyMatrices(mB, this.tmp.compose(_v.set(-SHOULDER_X, SHOULDER_Y, 0), _q.setFromUnitVectors(DOWN, p.dl), _s.set(1, 1, 1)));
@@ -578,7 +587,7 @@ export class Crowd3D {
         put(props);
       }
       const sh = 1 - Math.min(0.6, p.hop) * 0.6;
-      shadow.push(this.shadowM.compose(_v.set(a.x, 0.02, a.z), _q.identity(), _s.set(0.9 * sh, 1, 0.9 * sh)), this.col.set('#ffffff'));
+      shadow.push(this.shadowM.compose(_v.set(a.x, 0.02 + (a.y ?? 0), a.z), _q.identity(), _s.set(0.9 * sh, 1, 0.9 * sh)), this.col.set('#ffffff'));
     }
     for (const b of this.batches.values()) b.flush();
   }

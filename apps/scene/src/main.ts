@@ -6,12 +6,12 @@ import * as THREE from 'three';
 import { buildAtlas } from '@bibos/bibo-art';
 import { ACTIONS } from '@bibos/shared';
 import { params, serverBase } from './params';
-import { isBlackout, S, clock, crowd, crowdVersion, setCrowd, live, pyro, simTick, drop, toggleLights, spamEmote, everyone, type ShotName } from './sim';
+import { isBlackout, S, clock, crowd, boothBibos, crowdVersion, setCrowd, live, pyro, simTick, drop, toggleLights, spamEmote, everyone, type ShotName } from './sim';
 import { Crowd } from './crowd';
 import { Crowd3D } from './crowd3d';
 import { Pit } from './pit';
 import { Canyon } from './canyon';
-import { Venue } from './venue';
+import { Venue, BOOTH_SPOTS, RISER } from './venue';
 import { World } from './world';
 import { Lights } from './lights';
 import { Fx } from './fx';
@@ -188,7 +188,12 @@ function frame(): void {
     try { crowd3d.update(camera, t, beat); } catch (e) { console.warn('3d crowd', e); }
     pit.group.visible = worldState.current === 'festival' && worldState.target === 'festival';
     if (canyon) canyon.group.visible = pit.group.visible;
-    if (venue) { venue.group.visible = pit.group.visible; venue.update(pit.w, pit.d); }
+    if (venue) {
+      venue.group.visible = pit.group.visible; venue.update(pit.w, pit.d);
+      // Mods working the sound desk stand behind it on the riser
+      const bp = venue.booth.position;
+      boothBibos().forEach((b, i) => { const s = BOOTH_SPOTS[i % BOOTH_SPOTS.length]; b.x = bp.x + s[0]; b.z = bp.z + s[1]; b.y = venue.group.visible ? RISER : 0; });
+    }
     pit.update(dt, t);
   } else crowdR.update(camera, t, beat);
   const W = renderer.domElement.width, H = renderer.domElement.height;

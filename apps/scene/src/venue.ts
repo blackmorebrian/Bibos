@@ -98,10 +98,10 @@ function fohBooth(): THREE.Group {
   k.box(W, 0.06, 0.06, '#b8b4d8', [0, 1.5, -D / 2]);
   for (let i = 0; i <= 6; i++) k.box(0.05, 0.9, 0.05, '#b8b4d8', [-W / 2 + i * (W / 6), 1.05, -D / 2]);
   // Mixing desk, angled toward the stage, with rows of glowing buttons
-  k.add(new RoundedBoxGeometry(3.6, 0.5, 1.4, 2, 0.08), '#3a3170', [0, 1.1, -0.6], [-0.25, 0, 0]);
+  k.add(new RoundedBoxGeometry(3.6, 0.5, 1.4, 2, 0.08), '#3a3170', [0, 1.1, -0.75], [-0.25, 0, 0]);
   const cols = ['#19d3c5', '#ff3d81', '#ffc21a', '#7cff6b'];
-  for (let i = 0; i < 16; i++) for (let j = 0; j < 3; j++) k.box(0.1, 0.04, 0.1, cols[(i + j) % 4], [-1.5 + i * 0.2, 1.38 - j * 0.1, -0.95 + j * 0.35], [-0.25, 0, 0], true);
-  k.box(0.9, 0.6, 0.05, '#8fe1ff', [1.2, 1.75, -0.1], [-0.3, Math.PI, 0], true); // laptop screen
+  for (let i = 0; i < 16; i++) for (let j = 0; j < 3; j++) k.box(0.1, 0.04, 0.1, cols[(i + j) % 4], [-1.5 + i * 0.2, 1.38 - j * 0.1, -1.1 + j * 0.35], [-0.25, 0, 0], true);
+  k.box(0.8, 0.5, 0.05, '#8fe1ff', [1.45, 1.75, -1.35], [-0.3, Math.PI, 0], true); // laptop screen, at the front of the desk
   k.box(0.8, 1.6, 0.8, '#1c1640', [-2.2, 1.4, 1.2]); // rack
   for (let j = 0; j < 5; j++) k.box(0.6, 0.06, 0.02, j % 2 ? '#ff3d81' : '#19d3c5', [-2.2, 0.9 + j * 0.25, 0.79], [0, 0, 0], true);
   const g = k.build();
@@ -136,9 +136,13 @@ const TENTS: [string, string, string, string, string][] = [
   ['DJ\nREQUESTS\n(IGNORED)', '#ff5fa8', '#fffdf6', '#1c1266', '#ffc21a'],
 ];
 
+/** Where mods stand behind the desk, relative to the booth (on the riser, facing the stage). */
+export const BOOTH_SPOTS: [number, number][] = [[0, 0.4], [-1.2, 0.4], [1.2, 0.4]];
+export const RISER = 0.6;
+
 export class Venue {
   readonly group = new THREE.Group();
-  private booth = fohBooth();
+  readonly booth = fohBooth();
   private tents: THREE.Group[] = [];
   private arrays: THREE.Group[] = [];
 

@@ -10,7 +10,7 @@ import {
 } from '@bibos/shared';
 import {
   S, crowd, emote, jetpack, addFloat, liveChat, joins, makeBot, rnd, SEA, clock, drop, toggleLights, appendBibo, removeBibo, pyro,
-  type Bibo, type ShotName, setFiller, HOLD_SECONDS } from './sim';
+  type Bibo, type ShotName, setFiller, HOLD_SECONDS, toBooth, toCrowd } from './sim';
 import { autoCut, cutTo, SHOT_NAMES } from './camera';
 import { drone, droneOn, droneOff, droneHome, droneFly } from './drone';
 import { SCREEN_MODES } from './screens';
@@ -326,6 +326,11 @@ export function handleChat(m: ChatMessage): void {
   } else if (cmd === '!jetpack' || cmd === '!jet') {
     // Subscriber perk (you can always use it, to show it off).
     if (m.sub || m.broadcaster) { a = a ?? joinViewer(m.login, m.display, m.color); if (a) jetpack(a); }
+  } else if ((cmd === '!booth' || cmd === '!foh') && params.crowd3d) {
+    // Mods (and you) can work the sound desk in the FOH booth: 3 spots, first come first served.
+    if (m.mod || m.broadcaster) { a = a ?? joinViewer(m.login, m.display, m.color); if (a) toBooth(a); }
+  } else if (cmd === '!crowd' && params.crowd3d) {
+    if (a) toCrowd(a);
   } else if (cmd === '!random' || cmd === '!reroll') {
     restyle((l) => { Object.assign(l, randomLook((Math.random() * 2 ** 32) >>> 0)); return true; });
   } else if (COMMANDS[cmd]) {

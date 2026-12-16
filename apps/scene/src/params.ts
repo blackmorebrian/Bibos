@@ -45,8 +45,8 @@ export const params = {
   beatlag: num('beatlag', 0.3),
   /** Painted far-away festival crowd behind the real Bibos (scenery, not counted). 0 = open field. */
   /** Test switch: 3D Bibos in a fenced pit that fits the crowd (no painted crowd behind). */
-  crowd3d: q.get('crowd3d') === '1',
-  backdrop: q.get('backdrop') !== '0' && q.get('crowd3d') !== '1',
+  crowd3d: q.get('crowd3d') !== '0', // 3D crowd is the default; ?crowd3d=0 brings back the flat crowd
+  backdrop: q.get('backdrop') !== '0' && q.get('crowd3d') === '0',
   /** Control hub for the light designer's panel (empty = off). */
   hub: q.get('hub') ?? 'wss://bibos-hub.bibos-hub.workers.dev',
   /** Free-text tag stored with bench results (e.g. "streaming-nvenc"). */

@@ -92,6 +92,8 @@ export function updateCamera(cam: THREE.PerspectiveCamera, t: number, bar: numbe
     half = Math.min(wide / cam.aspect, Math.tan((50 * Math.PI) / 180));
     // Aim a little lower: the crowd is the subject, the sky is the filler.
     sh.l[1] += VERTICAL_TILT[S.shot];
+    // 3D canyon: the tall frame would show the vendor tents right under the extra-wide camera, so move it in over them.
+    if (params.crowd3d && S.shot === 'far' && worldState.current === 'festival') { sh.p[2] -= 9; sh.p[1] += 1; }
   }
   cam.fov = (2 * Math.atan(half) * 180) / Math.PI;
   cam.position.set(sh.p[0], sh.p[1], sh.p[2]);

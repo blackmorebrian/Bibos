@@ -8,6 +8,8 @@ import { ACTIONS } from '@bibos/shared';
 import { params, serverBase } from './params';
 import { isBlackout, S, clock, crowd, crowdVersion, setCrowd, live, pyro, simTick, drop, toggleLights, spamEmote, everyone, type ShotName } from './sim';
 import { Crowd } from './crowd';
+import { Crowd3D } from './crowd3d';
+import { Pit } from './pit';
 import { World } from './world';
 import { Lights } from './lights';
 import { Fx } from './fx';
@@ -75,6 +77,10 @@ const crowdR = new Crowd(atlas);
 const lights = new Lights();
 const fx = new Fx(atlas, crowdR.baseTex);
 scene.add(world.group, crowdR.mesh, crowdR.glowMesh, lights.group, fx.group);
+// Test switch (?crowd3d=1): 3D Bibos in a fenced pit instead of the flat paper crowd.
+const crowd3d = params.crowd3d ? new Crowd3D() : null;
+const pit = params.crowd3d ? new Pit() : null;
+if (crowd3d && pit) { scene.add(crowd3d.group, pit.group); crowdR.mesh.visible = crowdR.glowMesh.visible = false; }
 const worlds = new Worlds();
 worlds.onSwap = (w) => world.setWorld(w);
 
@@ -165,7 +171,7 @@ function frame(): void {
   S.beat = beat;
 
   simTick(dt);
-  if (seenVersion !== crowdVersion) { seenVersion = crowdVersion; crowdR.rebuild(); world.layoutSea(); }
+  if (seenVersion !== crowdVersion) { seenVersion = crowdVersion; if (!crowd3d) crowdR.rebuild(); world.layoutSea(); }
   updateCamera(camera, t, Math.floor(beat / 4));
   camera.matrixWorld.extractBasis(right, up, fwd);
   SpriteBatch.camRight.copy(right);
@@ -173,7 +179,11 @@ function frame(): void {
   // Camera looks down -fwd, so back view = looking toward -z. A little hysteresis so a drone
   // flying side-on doesn't flicker between the stage rig and the front-of-house rig.
   if (fwd.z > 0.15) back = true; else if (fwd.z < -0.15) back = false;
-  crowdR.update(camera, t, beat);
+  if (crowd3d && pit) {
+    try { crowd3d.update(camera, t, beat); } catch (e) { console.warn('3d crowd', e); }
+    pit.group.visible = worldState.current === 'festival' && worldState.target === 'festival';
+    pit.update(dt, t);
+  } else crowdR.update(camera, t, beat);
   const W = renderer.domElement.width, H = renderer.domElement.height;
   if (S.screens.mode === 'chat') chatWall.update();
   try { worlds.update(t, W, H); } catch (e) { console.warn('worlds', e); }
@@ -228,7 +238,7 @@ requestAnimationFrame(frame);
 
 // Debug handle for the browser console.
 (window as any).__bibos = {
-  S, crowd, crowdR, renderer, scene, camera, atlas, stats, worldState, drone,
+  S, crowd, crowdR, crowd3d, pit, renderer, scene, camera, atlas, stats, worldState, drone,
   /** Test hook: pretend someone typed in chat, e.g. __bibos.say('kevin', '!bibo') or say('kevin', 'Kappa', '25:0-4'). */
   say: (login: string, text: string, emotes = '', broadcaster = false, sub = false) =>
     onChat({ login: login.toLowerCase(), display: login, color: '', text, emotes: parseEmotes(emotes), emoteAt: parseEmoteRanges(emotes), mod: false, broadcaster, sub, id: String(Math.random()) }),

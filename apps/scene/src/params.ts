@@ -44,7 +44,9 @@ export const params = {
   /** Seconds a chat message takes to reach the scene; "!dj beat" subtracts it so the downbeat lands right. */
   beatlag: num('beatlag', 0.3),
   /** Painted far-away festival crowd behind the real Bibos (scenery, not counted). 0 = open field. */
-  backdrop: q.get('backdrop') !== '0',
+  /** Test switch: 3D Bibos in a fenced pit that fits the crowd (no painted crowd behind). */
+  crowd3d: q.get('crowd3d') === '1',
+  backdrop: q.get('backdrop') !== '0' && q.get('crowd3d') !== '1',
   /** Control hub for the light designer's panel (empty = off). */
   hub: q.get('hub') ?? 'wss://bibos-hub.bibos-hub.workers.dev',
   /** Free-text tag stored with bench results (e.g. "streaming-nvenc"). */

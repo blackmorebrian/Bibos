@@ -6,10 +6,14 @@ import * as THREE from 'three';
 import { crowd, S, pick, rnd, emote, reduceMotion, type Bibo, type ShotName } from './sim';
 import { drone, droneOff, updateDrone } from './drone';
 import { worldState } from './worlds';
+import { params } from './params';
 
 type Shot = { p: number[]; l: number[]; f: number };
 const SHOTS: Record<ShotName, (t: number) => Shot> = {
-  wide: (t) => ({ p: [Math.sin(t * 0.13) * 6, 6.6, -5], l: [Math.sin(t * 0.13) * 2.5, 4.4, 13], f: 0.92 }),
+  // The 3D pit is small and tight, so its wide shot aims down at the crowd instead of over a big field.
+  wide: (t) => params.crowd3d
+    ? { p: [Math.sin(t * 0.13) * 5, 5.4, -4], l: [Math.sin(t * 0.13) * 2, 1.6, S.midZ + 2.5], f: 0.92 }
+    : { p: [Math.sin(t * 0.13) * 6, 6.6, -5], l: [Math.sin(t * 0.13) * 2.5, 4.4, 13], f: 0.92 },
   sweep: (t) => { const x = Math.sin(t * 0.2) * 11; return { p: [x, 2, -2.8], l: [x * 0.82, 1.6, 7], f: 1 }; },
   over: (t) => ({ p: [Math.cos(t * 0.14) * 5, 10 + S.maxZ * 0.2, S.midZ - 11 + Math.sin(t * 0.11) * 1.5], l: [Math.cos(t * 0.14) * 1.5, 1.5, S.midZ + 7], f: 1.02 }),
   close: (t) => { const a = S.target || crowd[0] || { x: 0, z: 4 }; return { p: [a.x + Math.sin(t * 0.35) * 0.7, 2.05, a.z - 3.7], l: [a.x, 1.55, a.z], f: 0.92 }; },

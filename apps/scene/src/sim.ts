@@ -185,7 +185,7 @@ export function setCrowd(n: number): void {
 
 /** Crowd footprint drives camera framing, light aim and where the painted backdrop crowd starts.
  *  Never smaller than ~80 spots, so an empty or tiny crowd still has an open area in front of the stage. */
-const MIN_FOOTPRINT = 150;
+const MIN_FOOTPRINT = params.crowd3d ? 40 : 150; // the 3D pit stays tight around a small crowd
 function crowdChanged(): void {
   const m = Math.max(crowd.length, MIN_FOOTPRINT);
   ensureSlots(m);

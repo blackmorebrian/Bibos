@@ -57,24 +57,74 @@ function conch(color: string, stripe: string): THREE.Group {
   return g;
 }
 
-/** Glowing jellyfish: a soft bell and swaying tentacles. */
-function jelly(color: string): { g: THREE.Group; bell: THREE.Mesh; tent: THREE.Mesh[] } {
+/** Shared clock for the tentacles' wiggle (a vertex shader bends them, so they cost nothing per frame). */
+const jellyTime = { value: 0 };
+
+/**
+ * Tentacles and frilly mouth arms for one jellyfish, merged into a single mesh. Each strand hangs
+ * from the bell's rim; the shader makes it ripple, more toward the tip, like it's trailing in water.
+ */
+function tentacleGeo(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  const add = (geo: THREE.BufferGeometry, x: number, z: number, phase: number, kind: number) => {
+    geo.translate(x, 0.15, z);
+    const n = geo.attributes.position.count;
+    geo.setAttribute('aPhase', new THREE.BufferAttribute(new Float32Array(n).fill(phase), 1));
+    geo.setAttribute('aKind', new THREE.BufferAttribute(new Float32Array(n).fill(kind), 1));
+    parts.push(geo.index ? geo.toNonIndexed() : geo);
+  };
+  // Long thin tentacles round the rim
+  for (let i = 0; i < 12; i++) {
+    const q = (i / 12) * Math.PI * 2, len = 3.2 + ((i * 7) % 5) * 0.45;
+    add(new THREE.CylinderGeometry(0.045, 0.008, len, 5, 40, true).translate(0, -len / 2, 0), Math.cos(q) * 0.95, Math.sin(q) * 0.95, i * 1.37, 0);
+  }
+  // Four shorter, thicker frilly mouth arms in the middle
+  for (let i = 0; i < 4; i++) {
+    const q = (i / 4) * Math.PI * 2 + 0.4, len = 2.1;
+    add(new THREE.CylinderGeometry(0.16, 0.03, len, 6, 30, true).translate(0, -len / 2, 0), Math.cos(q) * 0.25, Math.sin(q) * 0.25, i * 2.1 + 0.5, 1);
+  }
+  const all = parts.map((g) => { g.deleteAttribute('uv'); g.deleteAttribute('normal'); return g; });
+  // mergeGeometries isn't needed for plain non-indexed parts: just concatenate the attributes
+  const out = new THREE.BufferGeometry();
+  for (const name of ['position', 'aPhase', 'aKind']) {
+    const size = all[0].getAttribute(name).itemSize;
+    const arr = new Float32Array(all.reduce((n, g) => n + g.getAttribute(name).array.length, 0));
+    let o = 0;
+    for (const g of all) { arr.set(g.getAttribute(name).array as Float32Array, o); o += g.getAttribute(name).array.length; }
+    out.setAttribute(name, new THREE.BufferAttribute(arr, size));
+  }
+  return out;
+}
+
+function tentacleMat(color: string): THREE.MeshBasicMaterial {
+  const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = jellyTime;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', 'attribute float aPhase;\nattribute float aKind;\nuniform float uTime;\n#include <common>')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        float d = max(0.0, 0.15 - transformed.y); // how far down the strand
+        float k = mix(1.0, 1.6, aKind);            // mouth arms ripple tighter
+        float amp = d * mix(0.16, 0.1, aKind);
+        transformed.x += sin(d * 2.1 * k - uTime * 2.6 + aPhase) * amp + sin(d * 5.3 - uTime * 4.1 + aPhase * 2.0) * amp * 0.25;
+        transformed.z += cos(d * 1.8 * k - uTime * 2.2 + aPhase * 1.3) * amp;
+        transformed.y += sin(uTime * 2.0 + aPhase) * 0.04 * d; // a little stretch as the bell pumps
+      `);
+  };
+  return m;
+}
+
+/** Glowing jellyfish: a soft bell, a white rim, and long rippling tentacles. */
+function jelly(color: string): { g: THREE.Group; bell: THREE.Mesh } {
   const g = new THREE.Group();
   const bell = new THREE.Mesh(new THREE.SphereGeometry(1.3, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.75, side: THREE.DoubleSide }));
   const rim = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.08, 6, 24), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
   rim.rotation.x = Math.PI / 2; rim.position.y = 0.2;
-  glows(bell, rim);
-  g.add(bell, rim);
-  const tent: THREE.Mesh[] = [];
-  const tm = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8 });
-  for (let i = 0; i < 8; i++) {
-    const q = (i / 8) * Math.PI * 2, len = 2.2 + (i % 3) * 0.6;
-    const t = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.02, len, 5).translate(0, -len / 2, 0), tm);
-    t.position.set(Math.cos(q) * 0.75, 0.15, Math.sin(q) * 0.75);
-    glows(t);
-    g.add(t); tent.push(t);
-  }
-  return { g, bell, tent };
+  const strands = new THREE.Mesh(tentacleGeo(), tentacleMat(color));
+  strands.frustumCulled = false;
+  glows(bell, rim, strands);
+  g.add(bell, rim, strands);
+  return { g, bell };
 }
 
 /** A crab: round body, eye stalks, two big claws on arms and six legs. Faces +z. */
@@ -148,11 +198,11 @@ export class Reef {
       c.position.set(x, 0, back + 3 + (i === 1 ? 1.5 : 0));
       c.rotation.y = i === 1 ? -Math.PI / 2 : (i ? 2.6 : 0.5);
     });
+    jellyTime.value = t;
     this.jellies.forEach((j, i) => {
       const pulse = Math.sin(t * 2 + i * 2);
       j.g.position.set([-13, 4.5, 13][i], 4.5 + i % 2 * 1.5 + Math.sin(t * 0.6 + i) * 0.8, back + 2 + i % 2 * 2);
       j.bell.scale.set(1 + pulse * 0.08, 1 - pulse * 0.1, 1 + pulse * 0.08);
-      j.tent.forEach((tt, k) => { tt.rotation.x = Math.sin(t * 1.6 + k + i) * 0.25; tt.rotation.z = Math.cos(t * 1.3 + k * 1.7) * 0.2; });
     });
     // Crabs in a ring where the fence would be: front (with a gap in the middle), sides and back
     const pts: [number, number, number][] = []; // x, z, facing
